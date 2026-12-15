@@ -20,9 +20,9 @@ final class Fields {
 			'country' => array( 'Pays', 'text', true ),
 			'phone' => array( 'Téléphone', 'tel', true ),
 			'email' => array( 'Email', 'email', true ),
-			'website' => array( 'Site web', 'url', false ),
-			'facebook' => array( 'Facebook', 'url', false ),
-			'instagram' => array( 'Instagram', 'url', false ),
+			'website' => array( 'Site web', 'link', false ),
+			'facebook' => array( 'Facebook', 'link', false ),
+			'instagram' => array( 'Instagram', 'link', false ),
 		);
 	}
 
@@ -77,14 +77,18 @@ final class Fields {
 				if ( ! is_string( $value ) ) { return $error; }
 				if ( strlen( $value ) > ( 'textarea' === $field[1] ? 40000 : 4000 ) ) { return new \WP_Error( 'marcpo_length', sprintf( 'Texte trop long : %s.', $field[0] ) ); }
 				$value = trim( $value );
-				if ( 'instagram' === $key && '' !== $value && ! preg_match( '~^https?://~i', $value ) ) {
+				// Lien libre : un nom de compte Instagram connu est complété, tout autre texte est conservé tel quel.
+				// Seuls les schémas non http(s) ou une URL http(s) réellement malformée sont refusés, pour ne jamais stocker javascript: ou data:.
+				if ( 'instagram' === $key && '' !== $value && ! preg_match( '~^[a-z][a-z0-9+.-]*:~i', $value ) ) {
 					$handle = preg_replace( '/^@/', '', $value );
-					if ( ! preg_match( '/^[A-Za-z0-9_](?:[A-Za-z0-9_.]{0,28}[A-Za-z0-9_])?$/D', $handle ) || str_contains( $handle, '..' ) ) { return new \WP_Error( 'marcpo_instagram', 'Instagram : indiquez votre nom de compte, par exemple @monatelier, ou le lien complet de votre profil.' ); }
-					$value = 'https://www.instagram.com/' . $handle . '/';
+					if ( preg_match( '/^[A-Za-z0-9_](?:[A-Za-z0-9_.]{0,28}[A-Za-z0-9_])?$/D', $handle ) && ! str_contains( $handle, '..' ) ) {
+						$value = 'https://www.instagram.com/' . $handle . '/';
+					}
 				}
 				if ( '' !== $value ) {
 					if ( 'email' === $field[1] && ! is_email( $value ) ) { return $error; }
 					if ( 'url' === $field[1] && ( ! preg_match( '~^https?://~i', $value ) || ! filter_var( $value, FILTER_VALIDATE_URL ) ) ) { return $error; }
+					if ( 'link' === $field[1] && preg_match( '~^[a-z][a-z0-9+.-]*:~i', $value ) && ( ! preg_match( '~^https?://~i', $value ) || ! filter_var( $value, FILTER_VALIDATE_URL ) ) ) { return $error; }
 					if ( 'select' === $field[1] && ! isset( $field[3][ $value ] ) ) { return $error; }
 					if ( 'number' === $field[1] ) {
 						$value = str_replace( ',', '.', $value );
@@ -95,6 +99,7 @@ final class Fields {
 				$result[ $key ] = match ( $field[1] ) {
 					'email' => sanitize_email( $value ),
 					'url' => sanitize_url( $value, array( 'http', 'https' ) ),
+					'link' => sanitize_text_field( $value ),
 					'textarea' => sanitize_textarea_field( $value ),
 					default => sanitize_text_field( $value ),
 				};
@@ -151,7 +156,8 @@ final class Fields {
 				}
 				echo '</select>';
 			} else {
-				echo '<input class="regular-text" id="' . esc_attr( $id ) . '" name="' . esc_attr( $name ) . '" type="' . esc_attr( $field[1] ) . '" value="' . esc_attr( $value ) . '"' . ( 'number' === $field[1] ? ' min="0.01" max="1000" step="0.01"' : '' ) . '>';
+				$input_type = 'link' === $field[1] ? 'text' : $field[1];
+				echo '<input class="regular-text" id="' . esc_attr( $id ) . '" name="' . esc_attr( $name ) . '" type="' . esc_attr( $input_type ) . '" value="' . esc_attr( $value ) . '"' . ( 'number' === $field[1] ? ' min="0.01" max="1000" step="0.01"' : '' ) . '>';
 			}
 			if ( isset( $field[4] ) ) {
 				echo '<p class="description">' . esc_html( 'À remplir uniquement si la réponse correspondante est « ' . ( $schema[ $field[4][0] ][3][ $field[4][1] ] ?? $field[4][1] ) . ' ».' ) . '</p>';
@@ -170,8 +176,12 @@ final class Fields {
 				$value = implode( ', ', array_map( static fn( $item ) => $field[3][ $item ] ?? '', (array) $value ) );
 			}
 			echo '<tr><th scope="row">' . esc_html( $field[0] ) . '</th><td>';
-			if ( 'url' === $field[1] && '' !== $value ) {
-				echo '<a href="' . esc_url( $value, array( 'http', 'https' ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $value ) . '</a>';
+			if ( in_array( $field[1], array( 'url', 'link' ), true ) && '' !== $value ) {
+				$href = preg_match( '~^https?://~i', (string) $value ) ? esc_url( (string) $value, array( 'http', 'https' ) ) : '';
+				// Une saisie libre non reconnue reste du texte : elle n'est jamais transformée en lien.
+				// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $href vaut déjà esc_url() sur une valeur http(s), sinon il est vide.
+				if ( '' !== $href ) { echo '<a href="' . $href . '" target="_blank" rel="noopener noreferrer">' . esc_html( $value ) . '</a>'; }
+				else { echo nl2br( esc_html( $value ) ); }
 			} else {
 				echo nl2br( esc_html( '' !== $value ? $value : '—' ) );
 			}

@@ -1,6 +1,6 @@
 <?php
 /** Runs inside votes-local.php, with its isolated fixtures and intercepted emails. */
-use MarchePotier\{Request,PublicForm,Fields,Gallery,VoteTracking,Records,Votes,MediaLibrary,CsvExport,Review};
+use MarchePotier\{Request,PublicForm,Fields,Gallery,VoteTracking,Records,Votes,MediaLibrary,CsvExport,Review,SubmissionLock};
 
 $saved_get = $_GET; $saved_post = $_POST; $saved_server = $_SERVER;
 try {
@@ -23,6 +23,10 @@ try {
 	$clean = Fields::validate( array( 'last_name' => "O'Neil \\ atelier", 'email' => "o'neil+atelier@example.test", 'website' => 'https://example.test/?a=1&b=2', 'address' => "<b>12 rue du Four</b>\nBayonne" ), Fields::identity() );
 	marcpo_check( ! is_wp_error( $clean ) && "O'Neil \\ atelier" === $clean['last_name'] && "o'neil+atelier@example.test" === $clean['email'] && 'https://example.test/?a=1&b=2' === $clean['website'] && "12 rue du Four\nBayonne" === $clean['address'], 'Nettoyage adapté : apostrophe, antislash, email, URL et retours à la ligne préservés' );
 	marcpo_check( $clean === Fields::validate( $clean, Fields::identity() ), 'Validation des coordonnées idempotente entre la réception HTTP et la sauvegarde' );
+	$loose = Fields::validate( array( 'website' => 'www.monatelier.fr', 'facebook' => 'facebook.com/monatelier', 'instagram' => '@monatelier' ), Fields::identity() );
+	marcpo_check( ! is_wp_error( $loose ) && 'www.monatelier.fr' === $loose['website'] && 'facebook.com/monatelier' === $loose['facebook'] && 'https://www.instagram.com/monatelier/' === $loose['instagram'], 'Liens saisis sans schéma acceptés et nom de compte Instagram complété' );
+	ob_start(); Fields::summary( array( 'website' => array( 'Site web', 'link', false ) ), array( 'website' => 'mon atelier de poterie' ) ); $summary = ob_get_clean();
+	marcpo_check( ! str_contains( $summary, '<a ' ) && str_contains( $summary, 'mon atelier de poterie' ), 'Lien libre non reconnu affiché en texte, jamais transformé en ancre' );
 	$display = Fields::for_display( array( 'last_name' => '<b>Atelier</b>', 'email' => array( 'bad' ), 'unknown' => 'secret' ), Fields::identity() );
 	marcpo_check( 'Atelier' === $display['last_name'] && '' === $display['email'] && ! isset( $display['unknown'] ), 'Réaffichage limité aux champs connus et valides, malgré un champ voisin malformé' );
 	foreach ( array( array( 'aaf_member' => '<b>yes</b>' ), array( 'production' => array( array( 'bijoux' ) ) ), array( 'stand_length' => 'dog' ) ) as $bad ) {
@@ -74,4 +78,50 @@ try {
 	marcpo_check( $duplicate && $meta_reads === 1, 'Doublons : 60 dossiers examinés avec une seule lecture groupée des métadonnées' );
 	echo sprintf( "PROFIL : 60 dossiers, %d requête de métadonnées, %.1f ms.\n", $meta_reads, 1000 * ( microtime( true ) - $started ) );
 	marcpo_check( ! PublicForm::duplicate( $perf_edition, 'candidate59@example.test', $perf_ids[59] ), 'Le contrôle de doublon exclut exactement le dossier en cours' );
+
+	// Visionneuse : nom du potier, fichiers et dossiers voisins pour la navigation sans fermer le diaporama.
+	$viewer = Review::viewer_payload( $app );
+	marcpo_check( is_array( $viewer ) && $app === $viewer['id'] && '' !== $viewer['name'] && is_array( $viewer['files'] ) && is_string( $viewer['prev'] ) && is_string( $viewer['next'] ) && is_string( $viewer['url'] ), 'Visionneuse : nom du potier, fichiers et dossiers voisins fournis' );
+	wp_set_current_user( 0 );
+	$viewer_denied = Review::viewer_payload( $app );
+	wp_set_current_user( 1 );
+	marcpo_check( is_wp_error( $viewer_denied ) && 'access' === $viewer_denied->get_error_code(), 'Visionneuse refusée sans droits sur le dossier' );
+
+	// La navigation de la visionneuse reste dans le filtrage de la liste (édition, décision, recherche, tri).
+	$keep_get = $_GET;
+	$_GET = wp_slash( array( 'page' => 'marcpo-dossier', 'candidature' => (string) $app, 'marcpo_edition' => (string) $edition ) );
+	$filtered = Review::viewer_payload( $app );
+	$outside = null;
+	$_GET = wp_slash( array( 'page' => 'marcpo-dossier', 'candidature' => (string) $app, 'marcpo_edition' => (string) $perf_edition ) );
+	$outside = Review::viewer_payload( $app );
+	$_GET = $keep_get;
+	$expected_ids = Records::navigation_ids( array( 'marcpo_edition' => $edition ) );
+	$only_edition = $expected_ids && array_reduce( $expected_ids, static fn( bool $ok, int $id ): bool => $ok && $edition === (int) get_post_meta( $id, '_marcpo_edition_id', true ), true );
+	marcpo_check( is_array( $filtered ) && $only_edition && count( $expected_ids ) === $filtered['total'] && count( $expected_ids ) < 61, 'Navigation de la visionneuse : le total ne contient que les dossiers de l’édition filtrée' );
+	marcpo_check( is_array( $outside ) && 0 === $outside['position'] && '' === $outside['prev'] && '' === $outside['next'], 'Dossier hors du filtre : aucune navigation vers une autre édition' );
+	foreach ( array( 'prev', 'next' ) as $direction ) {
+		if ( '' === $filtered[ $direction ] ) { continue; }
+		parse_str( (string) wp_parse_url( $filtered[ $direction ], PHP_URL_QUERY ), $target );
+		$other = (int) ( $target['candidature'] ?? 0 );
+		marcpo_check( $edition === (int) ( $target['marcpo_edition'] ?? 0 ) && $edition === (int) get_post_meta( $other, '_marcpo_edition_id', true ), 'Dossier voisin (' . $direction . ') dans la même édition filtrée' );
+	}
+
+	// Verrous par portée : deux candidats différents ne se sérialisent plus, un verrou mort est repris.
+	global $wpdb;
+	marcpo_check( '_marcpo_submission_lock' === SubmissionLock::name( 'global' ) && SubmissionLock::name( 'record:1' ) !== SubmissionLock::name( 'record:2' ), 'Portées de verrou distinctes, nom global historique conservé' );
+	$orphan_scope = 'apply:verrou-orphelin@example.test'; $orphan_name = SubmissionLock::name( $orphan_scope );
+	$wpdb->delete( $wpdb->options, array( 'option_name' => $orphan_name ) );
+	$wpdb->insert( $wpdb->options, array( 'option_name' => $orphan_name, 'option_value' => str_repeat( 'a', 64 ) . ':' . ( time() - HOUR_IN_SECONDS ), 'autoload' => 'no' ) );
+	marcpo_check( SubmissionLock::acquire( $orphan_scope ), 'Verrou orphelin d’une heure repris sans attendre' );
+	$owned_orphan = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, $orphan_name ) );
+	SubmissionLock::release();
+	marcpo_check( '' !== $owned_orphan && ! str_starts_with( $owned_orphan, str_repeat( 'a', 64 ) ) && null === $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, $orphan_name ) ), 'Reprise sous un nouveau propriétaire puis libération' );
+	$fresh_scope = 'apply:verrou-frais@example.test'; $fresh_name = SubmissionLock::name( $fresh_scope ); $fresh_value = str_repeat( 'b', 64 ) . ':' . time();
+	$wpdb->delete( $wpdb->options, array( 'option_name' => $fresh_name ) );
+	$wpdb->insert( $wpdb->options, array( 'option_name' => $fresh_name, 'option_value' => $fresh_value, 'autoload' => 'no' ) );
+	$short_wait = static fn() => 0.2;
+	add_filter( 'marcpo_lock_wait_seconds', $short_wait );
+	try { $stolen = SubmissionLock::acquire( $fresh_scope ); } finally { remove_filter( 'marcpo_lock_wait_seconds', $short_wait ); }
+	marcpo_check( ! $stolen && $fresh_value === $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, $fresh_name ) ), 'Un verrou frais n’est pas volé' );
+	$wpdb->delete( $wpdb->options, array( 'option_name' => $fresh_name ) );
 } finally { $_GET = $saved_get; $_POST = $saved_post; $_SERVER = $saved_server; wp_set_current_user( 1 ); }

@@ -14,4 +14,11 @@
 .marcpo-viewer iframe { width:100%; height:100%; border:0; background:#fff; }
 .marcpo-viewer .marcpo-viewer-prev,.marcpo-viewer .marcpo-viewer-next { font-size:32px; line-height:1; }
 .marcpo-viewer .marcpo-viewer-help { margin:0; padding:.6rem 1rem; text-align:center; font-size:12px; color:#d5cec8; }
-@media(max-width:600px) { .marcpo-viewer .marcpo-viewer-bar { gap:.65rem; padding:.75rem; flex-wrap:wrap; } .marcpo-viewer .marcpo-viewer-title { flex-basis:100%; font-size:14px; } .marcpo-viewer .marcpo-viewer-stage { gap:.3rem; padding:.3rem; } .marcpo-viewer .marcpo-viewer-help { font-size:11px; } }
+.marcpo-viewer .marcpo-viewer-heading { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.marcpo-viewer .marcpo-viewer-title { margin:0; font-size:16px; font-weight:600; overflow-wrap:anywhere; }
+.marcpo-viewer .marcpo-viewer-file { margin:0; font-size:12px; color:#cfc7c0; }
+.marcpo-viewer .marcpo-viewer-candidates { display:flex; justify-content:space-between; gap:12px; padding:.6rem 1rem; background:#242220; border-top:1px solid #3a3633; }
+.marcpo-viewer .marcpo-viewer-candidate-prev,.marcpo-viewer .marcpo-viewer-candidate-next { min-width:auto; padding:.55rem 1rem; }
+.marcpo-viewer .marcpo-viewer-candidate-prev:disabled,.marcpo-viewer .marcpo-viewer-candidate-next:disabled { opacity:.45; cursor:not-allowed; }
+.marcpo-viewer .marcpo-viewer-empty { margin:auto; max-width:38ch; text-align:center; font-size:14px; color:#e6dfd9; }
+@media(max-width:600px) { .marcpo-viewer .marcpo-viewer-bar { gap:.65rem; padding:.75rem; flex-wrap:wrap; } .marcpo-viewer .marcpo-viewer-title { flex-basis:100%; font-size:14px; } .marcpo-viewer .marcpo-viewer-stage { gap:.3rem; padding:.3rem; } .marcpo-viewer .marcpo-viewer-help { font-size:11px; } .marcpo-viewer .marcpo-viewer-candidates { gap:8px; } .marcpo-viewer .marcpo-viewer-candidate-prev,.marcpo-viewer .marcpo-viewer-candidate-next { flex:1; } }

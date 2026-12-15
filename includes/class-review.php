@@ -35,6 +35,7 @@ final class Review {
 			return $location;
 		} );
 		add_action( 'admin_post_marcpo_review_decision', array( self::class, 'save_decision' ) );
+		add_action( 'wp_ajax_marcpo_viewer', array( self::class, 'ajax_viewer' ) );
 		add_action( 'admin_enqueue_scripts', static function () {
 			if ( 'marcpo-historique' === ( Request::query( 'page' ) ?? '' ) ) {
 				wp_enqueue_style( 'marcpo-history', plugins_url( '../assets/history.css', __FILE__ ), array(), '0.19.2.1' );
@@ -42,10 +43,10 @@ final class Review {
 			}
 			if ( ! in_array( Request::query( 'page' ) ?? '', array( 'marcpo-gestion', 'marcpo-dossier' ), true ) ) { return; }
 			if ( 'marcpo-dossier' === ( Request::query( 'page' ) ?? '' ) ) {
-				wp_enqueue_style( 'marcpo-viewer', plugins_url( '../assets/viewer.css', __FILE__ ), array(), '0.19.1' );
-				wp_enqueue_script( 'marcpo-viewer', plugins_url( '../assets/viewer.js', __FILE__ ), array(), '0.19.1', true );
+				wp_enqueue_style( 'marcpo-viewer', plugins_url( '../assets/viewer.css', __FILE__ ), array(), '0.19.7' );
+				wp_enqueue_script( 'marcpo-viewer', plugins_url( '../assets/viewer.js', __FILE__ ), array(), '0.19.7', true );
 			}
-			wp_enqueue_style( 'marcpo-review', plugins_url( '../assets/review.css', __FILE__ ), array(), '0.19.1' );
+			wp_enqueue_style( 'marcpo-review', plugins_url( '../assets/review.css', __FILE__ ), array(), '0.19.7' );
 			wp_enqueue_script( 'marcpo-review', plugins_url( '../assets/review.js', __FILE__ ), array(), '0.19.1', true );
 		} );
 	}
@@ -90,10 +91,15 @@ final class Review {
 	public static function decision_form( int $id ): void {
 		if ( ! current_user_can( 'marcpo_manage_applications' ) || ! current_user_can( 'marcpo_select_applications' ) ) { return; }
 		if ( null !== Request::query( 'marcpo_decision_saved' ) ) { echo '<div class="notice notice-success inline"><p>Sélection enregistrée.</p></div>'; }
+		// Le nom de l’édition accompagne le sélecteur : un même dossier peut changer d’édition et la liste mélange plusieurs marchés.
+		$data = Records::data( $id );
+		$edition_id = (int) ( $data['edition_id'] ?? 0 );
+		$edition_title = $edition_id ? (string) get_the_title( $edition_id ) : '';
+		echo '<p class="marcpo-decision-edition"><strong>Sélection pour l’édition :</strong><br><span>' . esc_html( '' !== $edition_title ? $edition_title : 'non renseignée' ) . '</span></p>';
 		echo '<form method="post" action="' . esc_url( add_query_arg( Records::list_context(), admin_url( 'admin-post.php' ) ) ) . '" class="marcpo-review-decision"><input type="hidden" name="action" value="marcpo_review_decision"><input type="hidden" name="candidature" value="' . esc_attr( $id ) . '">';
 		wp_nonce_field( 'marcpo_review_decision_' . $id );
-		echo '<label for="marcpo-review-decision"><strong>Sélection pour cette édition</strong></label> <select id="marcpo-review-decision" name="decision">';
-		foreach ( Records::decisions() as $key => $label ) { echo '<option value="' . esc_attr( $key ) . '" ' . selected( Records::data( $id )['decision'] ?? 'pending', $key, false ) . '>' . esc_html( $label ) . '</option>'; }
+		echo '<label class="screen-reader-text" for="marcpo-review-decision">Sélection pour cette édition</label><select id="marcpo-review-decision" name="decision">';
+		foreach ( Records::decisions() as $key => $label ) { echo '<option value="' . esc_attr( $key ) . '" ' . selected( $data['decision'] ?? 'pending', $key, false ) . '>' . esc_html( $label ) . '</option>'; }
 		echo '</select> <button class="button button-primary">Enregistrer la sélection</button></form>';
 	}
 
@@ -104,7 +110,7 @@ final class Review {
 		if ( null === $nonce || ! wp_verify_nonce( sanitize_text_field( $nonce ), 'marcpo_review_decision_' . $id ) ) { wp_die( 'Session expirée. Rechargez la page.', '', array( 'response' => 403 ) ); }
 		$decision = Request::post( 'decision' ) ?? '';
 		if ( ! is_string( $decision ) || ! isset( Records::decisions()[ $decision ] ) || 'marcpo_candidature' !== get_post_type( $id ) || ! in_array( get_post_status( $id ), array( 'publish', 'private', 'draft', 'pending', 'future' ), true ) ) { wp_die( 'Candidature ou décision invalide.', '', array( 'response' => 400 ) ); }
-		if ( ! SubmissionLock::acquire() ) { wp_die( 'Un enregistrement est en cours. Réessayez.', '', array( 'response' => 409 ) ); }
+		if ( ! SubmissionLock::acquire( 'decision:' . $id ) ) { wp_die( 'Un enregistrement est en cours. Réessayez.', '', array( 'response' => 409 ) ); }
 		try {
 			$data = Records::data( $id );
 			if ( empty( $data['potier_id'] ) ) { wp_die( 'Complétez d’abord ce dossier.', '', array( 'response' => 400 ) ); }
@@ -116,6 +122,57 @@ final class Review {
 		} finally { SubmissionLock::release(); }
 		wp_safe_redirect( add_query_arg( 'marcpo_decision_saved', '1', Records::view_url( $id, Records::list_context() ) ), 303 );
 		exit;
+	}
+
+	/**
+	 * Données de la visionneuse pour un dossier : nom du potier, fichiers visibles et voisins.
+	 * Le contexte de liste est relu par l'appelant AJAX après vérification du nonce et des droits.
+	 */
+	public static function viewer_payload( int $id ): array|\WP_Error {
+		if ( 'marcpo_candidature' !== get_post_type( $id ) || ! Jury::can_view_application( $id ) ) { return new \WP_Error( 'access', 'Accès refusé.' ); }
+		$data = Records::data( $id );
+		$identity = $data['identity'] ?? array();
+		$name = trim( ( $identity['first_name'] ?? '' ) . ' ' . ( $identity['last_name'] ?? '' ) );
+		$files = array();
+		foreach ( array( 'product1', 'product2', 'product3', 'stand', 'status', 'insurance' ) as $slot ) {
+			if ( empty( $data['files'][ $slot ] ) ) { continue; }
+			$url = PrivateFiles::url( $id, $slot );
+			if ( '' === $url ) { continue; }
+			$pdf = 'application/pdf' === ( $data['files'][ $slot ]['mime'] ?? '' );
+			$files[] = array( 'label' => PrivateFiles::slots()[ $slot ], 'url' => $url, 'type' => $pdf ? 'pdf' : 'image', 'preview' => $pdf ? add_query_arg( 'marcpo_inline', '1', $url ) : $url );
+		}
+		$nav = Records::navigation_targets( $id );
+		return array(
+			'id' => $id,
+			'name' => '' !== $name ? $name : (string) get_the_title( $id ),
+			'url' => Records::view_url( $id, $nav['context'] ),
+			'position' => false !== $nav['position'] ? (int) $nav['position'] + 1 : 0,
+			'total' => (int) $nav['total'],
+			'prev' => $nav['prev'],
+			'next' => $nav['next'],
+			'files' => $files,
+		);
+	}
+
+	/** Visionneuse AJAX : nonce, droits et contexte de liste vérifiés avant toute lecture du dossier. */
+	public static function ajax_viewer(): void {
+		$nonce = Request::post( 'nonce' );
+		if ( ! is_string( $nonce ) || ! wp_verify_nonce( sanitize_text_field( $nonce ), 'marcpo_viewer' ) ) {
+			wp_send_json_error( array( 'message' => 'Session expirée. Rechargez le dossier.' ), 403 );
+		}
+		$requested = Request::post( 'candidature' );
+		$id = is_string( $requested ) ? absint( $requested ) : 0;
+		$query = Request::post( 'context' );
+		$saved = $_GET;
+		if ( is_string( $query ) && '' !== $query ) {
+			$parsed = array();
+			wp_parse_str( $query, $parsed );
+			$_GET = wp_slash( $parsed );
+		}
+		try { $payload = self::viewer_payload( $id ); }
+		finally { $_GET = $saved; }
+		if ( is_wp_error( $payload ) ) { wp_send_json_error( array( 'message' => $payload->get_error_message() ), 403 ); }
+		wp_send_json_success( $payload );
 	}
 
 	private static function value( array $field, mixed $value ): string {
@@ -131,8 +188,8 @@ final class Review {
 			if ( ( '' === $raw || array() === $raw ) && ! $field[2] ) { continue; }
 			$value = self::value( $field, $raw );
 			$html = nl2br( esc_html( '' !== $value ? $value : '—' ) );
-			if ( 'url' === $field[1] && '' !== $raw ) {
-				$url = esc_url( $value, array( 'http', 'https' ) );
+			if ( ( 'url' === $field[1] || 'link' === $field[1] ) && '' !== $raw ) {
+				$url = preg_match( '~^https?://~i', (string) $value ) ? esc_url( $value, array( 'http', 'https' ) ) : '';
 				if ( $url ) { $html = '<a href="' . $url . '" target="_blank" rel="noopener noreferrer">' . esc_html( $value ) . '</a>'; }
 			} elseif ( 'email' === $field[1] && is_email( $value ) ) {
 				$html = '<a href="' . esc_url( 'mailto:' . $value ) . '">' . esc_html( $value ) . '</a>';
@@ -174,9 +231,10 @@ final class Review {
 		$trash_count = (int) ( wp_count_posts( 'marcpo_candidature', 'readable' )->trash ?? 0 );
 		$trash_url = admin_url( 'edit.php?post_status=trash&post_type=marcpo_candidature' );
 		$export_url = wp_nonce_url( add_query_arg( array_merge( $context, array( 'action' => 'marcpo_export_csv' ) ), admin_url( 'admin-post.php' ) ), 'marcpo_export_csv' );
+		$images_url = admin_url( 'admin.php?page=marcpo-exports' );
 		echo '<div class="wrap marcpo-management"><div class="marcpo-management-heading"><div><h1>Gestion des candidatures</h1><p>Retrouvez les dossiers et accédez à leur examen.</p></div>';
 		if ( current_user_can( 'marcpo_manage_applications' ) ) {
-			echo '<div class="marcpo-management-actions"><a class="button" href="' . esc_url( admin_url( 'post-new.php?post_type=marcpo_candidature' ) ) . '">Ajouter une candidature</a><a class="button marcpo-export-button" href="' . esc_url( $export_url ) . '">Exporter CSV</a><a class="marcpo-trash-link" href="' . esc_url( $trash_url ) . '">Corbeille (' . esc_html( (string) $trash_count ) . ')</a></div>';
+			echo '<div class="marcpo-management-actions"><a class="button" href="' . esc_url( admin_url( 'post-new.php?post_type=marcpo_candidature' ) ) . '">Ajouter une candidature</a><a class="button marcpo-export-button" href="' . esc_url( $export_url ) . '">Exporter CSV</a><a class="button marcpo-export-button" href="' . esc_url( $images_url ) . '">Exporter Images</a><a class="marcpo-trash-link" href="' . esc_url( $trash_url ) . '">Corbeille (' . esc_html( (string) $trash_count ) . ')</a></div>';
 		}
 		echo '</div><hr class="wp-header-end">';
 		if ( ! empty( Request::query( 'marcpo_trashed' ) ) ) { echo '<div class="notice notice-success"><p>Candidature(s) placée(s) dans la corbeille. Vous pouvez les restaurer depuis le bouton Corbeille.</p></div>'; }

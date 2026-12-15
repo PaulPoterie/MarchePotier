@@ -87,7 +87,7 @@ final class Votes {
 	public static function record( int $id, mixed $score ): true|\WP_Error {
 		if ( ! is_string( $score ) || ! preg_match( '/^[0-5]$/D', $score ) ) { return new \WP_Error( 'score', 'Choisissez une note entière entre 0 et 5.', array( 'status' => 400 ) ); }
 		if ( ! Jury::can_review() || ! get_current_user_id() ) { return new \WP_Error( 'access', 'Accès refusé.', array( 'status' => 403 ) ); }
-		if ( ! SubmissionLock::acquire() ) { return new \WP_Error( 'busy', 'Un enregistrement est en cours. Réessayez.', array( 'status' => 409 ) ); }
+		if ( ! SubmissionLock::acquire( 'vote:' . $id ) ) { return new \WP_Error( 'busy', 'Un enregistrement est en cours. Réessayez.', array( 'status' => 409 ) ); }
 		try {
 			$data = Records::data( $id ); $edition = (int) ( $data['edition_id'] ?? 0 ); $uid = get_current_user_id();
 			if ( ! Jury::can_view_application( $id ) || ! Jury::can_view_edition( $edition ) || empty( $data['potier_id'] ) || ! isset( Jury::members( $edition )[ $uid ] ) ) { return new \WP_Error( 'access', 'Vous ne pouvez pas voter pour cette candidature.', array( 'status' => 403 ) ); }

@@ -20,11 +20,13 @@ final class Plugin {
 		Votes::hooks();
 		VoteTracking::hooks();
 		Review::hooks();
+		ImageExport::hooks();
 		Gallery::hooks();
 		ExternalServices::hooks();
 		GalleryMap::hooks();
 		add_action( 'admin_init', array( IdentityMigration::class, 'run' ) );
 		add_action( 'admin_init', array( Records::class, 'migrate_decision_index' ) );
+		add_action( 'admin_init', array( SubmissionLock::class, 'sweep' ), 20 );
 		PrivateFiles::hooks();
 		PublicForm::hooks();
 		UploadDrafts::hooks();

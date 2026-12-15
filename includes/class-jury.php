@@ -256,7 +256,7 @@ final class Jury {
 			set_transient( 'marcpo_jury_error_' . get_current_user_id(), 'Session expirée. Rechargez l’édition avant de réessayer.', 120 );
 			return false;
 		}
-		$locked = SubmissionLock::acquire();
+		$locked = SubmissionLock::acquire( 'edition:' . $edition );
 		try {
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- configure() validates the full member schema under lock, after nonce and capability checks.
 			$result = $locked && is_array( $_POST['marcpo_jury'] ?? null ) ? self::configure( $edition, wp_unslash( $_POST['marcpo_jury'] ) ) : new \WP_Error( 'busy', 'Enregistrement indisponible. Réessayez.' );

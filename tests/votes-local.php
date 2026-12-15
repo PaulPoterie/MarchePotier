@@ -197,6 +197,7 @@ try {
 	}
 	marcpo_check( $admin_notice && in_array( 'Content-Type: text/html; charset=UTF-8', $admin_notice['headers'], true ) && str_contains( $admin_notice['message'], 'Examiner le dossier' ), 'Notification responsable en HTML avec lien vers le dossier' );
 	marcpo_check( $candidate_notice && in_array( 'Content-Type: text/plain; charset=UTF-8', $candidate_notice['headers'], true ) && ! str_contains( $candidate_notice['message'], '<html' ), 'Confirmation candidat en texte simple' );
+	marcpo_check( $candidate_notice && str_contains( $candidate_notice['subject'], (string) get_bloginfo( 'name' ) ) && str_contains( $candidate_notice['subject'], 'Confirmation de candidature' ) && ! str_contains( $candidate_notice['subject'], 'Poterie Navarraise . Candidature' ), 'Objet de confirmation construit avec le nom du site, sans marque codée en dur' );
 	Notifications::send( $app ); marcpo_check( count( $mails ) - $before_mails === 5, 'Notifications non répétées après un second appel' );
 	// Miniatures : une photo produit réelle doit apparaître en taille medium pour l’équipe, jamais pour le candidat.
 	$mail_dir = wp_upload_dir();

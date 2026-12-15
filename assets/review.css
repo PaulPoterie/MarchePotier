@@ -132,6 +132,8 @@
 .marcpo-examiner-grid-solo { grid-template-columns:1fr; grid-template-areas:"content"; }
 .marcpo-examiner-content { grid-area:content; min-width:0; display:grid; gap:16px; }
 .marcpo-examiner-sidebar { grid-area:sidebar; min-width:0; display:grid; gap:16px; position:sticky; top:48px; max-height:calc(100vh - 64px); overflow:auto; scrollbar-width:thin; }
+.marcpo-decision-edition { margin:0 0 12px; color:#50575e; font-size:13px; }
+.marcpo-decision-edition span { display:block; color:#1d2327; font-size:14px; font-weight:600; overflow-wrap:anywhere; }
 .marcpo-examiner-card { min-width:0; margin:0; padding:20px; background:#fff; border:1px solid #dcdcde; border-radius:10px; overflow-wrap:anywhere; }
 .marcpo-examiner-card h2 { font-size:16px; margin:0 0 14px; }
 .marcpo-examiner-section-heading { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:6px 12px; margin-bottom:14px; }

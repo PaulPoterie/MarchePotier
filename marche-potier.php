@@ -26,6 +26,7 @@ require_once __DIR__ . '/includes/class-fields.php';
 require_once __DIR__ . '/includes/class-records.php';
 require_once __DIR__ . '/includes/class-review.php';
 require_once __DIR__ . '/includes/class-csv-export.php';
+require_once __DIR__ . '/includes/class-image-export.php';
 require_once __DIR__ . '/includes/class-gallery.php';
 require_once __DIR__ . '/includes/class-gallery-map.php';
 require_once __DIR__ . '/includes/class-identity-migration.php';

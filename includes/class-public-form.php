@@ -12,9 +12,9 @@ final class PublicForm {
 		add_action( 'template_redirect', array( self::class, 'request' ) );
 		add_action( 'wp_enqueue_scripts', static function () {
 			if ( self::is_form_page() ) {
-				wp_enqueue_style( 'marcpo-form', plugins_url( '../assets/form.css', __FILE__ ), array(), '0.19.5.1' );
+				wp_enqueue_style( 'marcpo-form', plugins_url( '../assets/form.css', __FILE__ ), array(), '0.19.7' );
 				wp_enqueue_script( 'marcpo-draft', plugins_url( '../assets/draft.js', __FILE__ ), array(), '0.19.1.1', true );
-				wp_enqueue_script( 'marcpo-form', plugins_url( '../assets/form.js', __FILE__ ), array( 'marcpo-draft' ), '0.19.1', true );
+				wp_enqueue_script( 'marcpo-form', plugins_url( '../assets/form.js', __FILE__ ), array( 'marcpo-draft' ), '0.19.7', true );
 			}
 		} );
 	}
@@ -75,7 +75,7 @@ final class PublicForm {
 		$operation = isset( $_POST['marcpo_upload_operation'] ) ? Request::post( 'marcpo_upload_operation' ) : '';
 		if ( ! in_array( $operation, array( '', 'status', 'upload' ), true ) || ( '' !== $operation && ! self::async() ) ) { self::fail( new \WP_Error( 'operation', 'Opération invalide. Rechargez le formulaire.' ) ); return; }
 		if ( self::async() && in_array( $operation, array( 'status', 'upload' ), true ) ) {
-			if ( ! SubmissionLock::acquire() ) { self::fail( new \WP_Error( 'busy', 'Un enregistrement est en cours. Réessayez dans quelques instants.' ) ); return; }
+			if ( ! SubmissionLock::acquire( 'draft:' . $draft ) ) { self::fail( new \WP_Error( 'busy', 'Un enregistrement est en cours. Réessayez dans quelques instants.' ) ); return; }
 			try {
 				if ( 'status' === $operation ) {
 					$result = UploadDrafts::state( UploadDrafts::read( $draft ) );
@@ -148,7 +148,8 @@ final class PublicForm {
 		if ( ! Editions::is_open( $edition ) ) { return new \WP_Error( 'closed', 'Les candidatures ne sont pas ouvertes pour cette édition.' ); }
 		$clean = self::validate_answers( $raw, $edition );
 		if ( is_wp_error( $clean ) ) { return $clean; }
-		if ( ! SubmissionLock::acquire() ) { return new \WP_Error( 'busy', 'Un autre enregistrement est en cours. Réessayez dans quelques instants.' ); }
+		// Portée par email : deux candidats différents écrivent en parallèle, deux envois du même email restent sérialisés.
+		if ( ! SubmissionLock::acquire( 'apply:' . strtolower( trim( (string) ( $clean['identity']['email'] ?? '' ) ) ) ) ) { return new \WP_Error( 'busy', 'Un autre enregistrement est en cours. Réessayez dans quelques instants.' ); }
 		$files = array(); $created = array(); $ok = false;
 		try {
 			// Une autre requête a pu enregistrer ce brouillon pendant l'attente du verrou.
@@ -223,7 +224,10 @@ final class PublicForm {
 		echo wp_kses_post( Editions::introduction( $edition ) );
 		if ( ( null !== Request::query( 'marcpo_sent' ) ) && self::session() && (int) get_transient( 'marcpo_receipt_' . hash( 'sha256', self::session() ) ) === $edition ) {
 			// Le paramètre marcpo_sent reste dans l'URL après la redirection : le bouton recharge la page sans lui.
-			echo '<div class="marcpo-success" data-marcpo-edition="' . esc_attr( $edition ) . '"><p class="marcpo-success-message" role="status">' . nl2br( esc_html( Editions::thank_you( $edition ) ) ) . '</p><p><a class="marcpo-new-application" href="' . esc_url( get_permalink() . '#marcpo-inscription' ) . '">Nouvelle candidature</a></p></div></section>';
+			echo '<div class="marcpo-success" data-marcpo-edition="' . esc_attr( $edition ) . '"><p class="marcpo-success-message" role="status">' . nl2br( esc_html( Editions::thank_you( $edition ) ) ) . '</p>';
+			// Rappel fixe, indépendant du texte « merci » propre à l'édition : une confirmation classée en indésirable a déjà été signalée.
+			echo '<p class="marcpo-success-hint">' . esc_html( 'Si vous ne recevez pas la confirmation par email dans les minutes qui suivent, vérifiez votre dossier de courriers indésirables (spam) avant de nous contacter.' ) . '</p>';
+			echo '<p><a class="marcpo-new-application" href="' . esc_url( get_permalink() . '#marcpo-inscription' ) . '">Nouvelle candidature</a></p></div></section>';
 			return ob_get_clean();
 		}
 		if ( self::$error ) { echo '<div class="marcpo-error" role="alert">' . esc_html( self::$error->get_error_message() ) . '<p>Vos réponses restent ci-dessous. Sélectionnez à nouveau les fichiers avant de renvoyer.</p></div>'; }
@@ -286,7 +290,7 @@ final class PublicForm {
 					foreach ( $field[3] as $option => $label ) { echo '<option value="' . esc_attr( $option ) . '" ' . selected( $value, $option, false ) . '>' . esc_html( $label ) . '</option>'; }
 					echo '</select>';
 					if ( 'professional_status' === $key ) { self::status_help( 'marcpo-professional-status-help' ); }
-				} else { echo '<input type="' . esc_attr( $field[1] ) . '"'; self::render_attributes( $id, $name, $key, (bool) $field[2], $locked ); echo ' value="' . esc_attr( $value ) . '"' . ( 'number' === $field[1] ? ' min="0.01" max="1000" step="0.01"' : ' maxlength="1000"' ) . '>'; }
+				} else { $input_type = 'link' === $field[1] ? 'text' : $field[1]; echo '<input type="' . esc_attr( $input_type ) . '"'; self::render_attributes( $id, $name, $key, (bool) $field[2], $locked ); echo ' value="' . esc_attr( $value ) . '"' . ( 'number' === $field[1] ? ' min="0.01" max="1000" step="0.01"' : ' maxlength="1000"' ) . '>'; }
 			}
 			if ( 'presentation' === $key ) { echo '<small id="marcpo-presentation-count" role="status" hidden></small>'; }
 			if ( isset( $field[4] ) ) { echo '<small>À préciser si la réponse correspondante est « ' . esc_html( $schema[ $field[4][0] ][3][ $field[4][1] ] ) . ' ».</small>'; }

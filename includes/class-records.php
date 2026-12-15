@@ -281,7 +281,7 @@ final class Records {
 		$data = is_array( $raw ) ? self::prepare( $raw, self::data( $id ), $application ) : new \WP_Error( 'marcpo_form', 'Formulaire invalide.' );
 		$locked = false;
 		if ( ! is_wp_error( $data ) && class_exists( SubmissionLock::class ) ) {
-			$locked = SubmissionLock::acquire();
+			$locked = SubmissionLock::acquire( 'record:' . $id );
 			if ( ! $locked ) { $data = new \WP_Error( 'marcpo_busy', 'Un autre enregistrement est en cours. Réessayez.' ); }
 		}
 		try {
@@ -486,17 +486,31 @@ final class Records {
 		return self::sort_ids( $ids, $context['orderby'] ?? 'submitted', $context['order'] ?? 'DESC' );
 	}
 
-	private static function navigation( int $id ): void {
+	/** Positions et liens précédent/suivant dans la liste filtrée ; réutilisé par la visionneuse. */
+	public static function navigation_targets( int $id ): array {
 		$context = self::list_context();
 		$ids = self::navigation_ids( $context );
 		$position = array_search( $id, $ids, true );
+		return array(
+			'context' => $context,
+			'position' => $position,
+			'total' => count( $ids ),
+			'prev' => false !== $position && $position > 0 ? self::view_url( $ids[ $position - 1 ], $context ) : '',
+			'next' => false !== $position && isset( $ids[ $position + 1 ] ) ? self::view_url( $ids[ $position + 1 ], $context ) : '',
+		);
+	}
+
+	private static function navigation( int $id, array $nav = array() ): void {
+		$nav = $nav ?: self::navigation_targets( $id );
+		$context = $nav['context'];
+		$position = $nav['position'];
 		$list_url = add_query_arg( array_merge( $context, array( 'page' => 'marcpo-gestion' ) ), admin_url( 'admin.php' ) );
 		if ( 'votes' === ( $context['marcpo_from'] ?? '' ) ) { $list_url = VoteTracking::url( (int) ( self::data( $id )['edition_id'] ?? 0 ) ); }
 		echo '<nav class="marcpo-examiner-nav" aria-label="Navigation des candidatures"><div class="marcpo-examiner-nav-main"><a class="button" href="' . esc_url( $list_url ) . '">Retour à la liste</a> ';
 		if ( false !== $position ) {
-			if ( $position > 0 ) { echo '<a class="button" href="' . esc_url( self::view_url( $ids[ $position - 1 ], $context ) ) . '">← Dossier précédent</a> '; }
-			echo '<span class="marcpo-examiner-position">Dossier ' . esc_html( ( $position + 1 ) . ' sur ' . count( $ids ) ) . '</span> ';
-			if ( isset( $ids[ $position + 1 ] ) ) { echo '<a class="button" href="' . esc_url( self::view_url( $ids[ $position + 1 ], $context ) ) . '">Dossier suivant →</a> '; }
+			if ( '' !== $nav['prev'] ) { echo '<a class="button" href="' . esc_url( $nav['prev'] ) . '">← Dossier précédent</a> '; }
+			echo '<span class="marcpo-examiner-position">Dossier ' . esc_html( ( $position + 1 ) . ' sur ' . $nav['total'] ) . '</span> ';
+			if ( '' !== $nav['next'] ) { echo '<a class="button" href="' . esc_url( $nav['next'] ) . '">Dossier suivant →</a> '; }
 		} else { echo '<span>Ce dossier ne correspond plus aux filtres de la liste.</span> '; }
 		echo '</div><div class="marcpo-examiner-nav-tools"><a class="button" href="' . esc_url( VoteTracking::url( (int) ( self::data( $id )['edition_id'] ?? 0 ) ) ) . '">Suivi des votes</a> ';
 		echo '<a class="button" href="' . esc_url( admin_url( 'admin.php?page=marcpo-historique' ) ) . '">Historique des sélections</a></div></nav>';
@@ -518,11 +532,13 @@ final class Records {
 		$identity = $data['identity'] ?? array(); $activity = $data['activity'] ?? array();
 		$name = trim( ( $identity['first_name'] ?? '' ) . ' ' . ( $identity['last_name'] ?? '' ) );
 		$decision = in_array( $data['decision'] ?? '', array( 'selected', 'rejected' ), true ) ? $data['decision'] : 'pending';
-		echo '<div class="wrap marcpo-examiner"><header class="marcpo-examiner-heading"><div><p class="marcpo-examiner-edition">' . esc_html( ! empty( $data['edition_id'] ) ? get_the_title( $data['edition_id'] ) : 'Édition non renseignée' ) . '</p><h1>' . esc_html( $name ?: get_the_title( $id ) ) . '</h1>';
+		$edition_title = ! empty( $data['edition_id'] ) ? (string) get_the_title( (int) $data['edition_id'] ) : '';
+		$nav = self::navigation_targets( $id );
+		echo '<div class="wrap marcpo-examiner" data-viewer-ajax="' . esc_url( admin_url( 'admin-ajax.php' ) ) . '" data-viewer-nonce="' . esc_attr( wp_create_nonce( 'marcpo_viewer' ) ) . '" data-candidate="' . esc_attr( $id ) . '" data-candidate-name="' . esc_attr( $name ?: get_the_title( $id ) ) . '" data-candidate-prev="' . esc_url( $nav['prev'] ) . '" data-candidate-next="' . esc_url( $nav['next'] ) . '"><header class="marcpo-examiner-heading"><div><p class="marcpo-examiner-edition">' . esc_html( '' !== $edition_title ? $edition_title : 'Édition non renseignée' ) . '</p><h1>' . esc_html( $name ?: get_the_title( $id ) ) . '</h1>';
 		$subtitle = array_filter( array( $identity['company'] ?? '', trim( ( $identity['postcode'] ?? '' ) . ' ' . ( $identity['city'] ?? '' ) ), $identity['country'] ?? '' ) );
 		if ( $subtitle ) { echo '<p class="marcpo-examiner-subtitle">' . esc_html( implode( ' · ', $subtitle ) ) . '</p>'; }
 		echo '</div><span class="marcpo-examiner-status marcpo-examiner-status-' . esc_attr( $decision ) . '">Sélection : ' . esc_html( self::decisions()[ $decision ] ) . '</span></header>';
-		self::navigation( $id );
+		self::navigation( $id, $nav );
 		if ( empty( $data['potier_id'] ) ) {
 			echo '<p>Ce dossier ne possède pas encore de données enregistrées.</p>';
 			if ( current_user_can( 'marcpo_manage_applications' ) ) { echo '<p><a class="button" href="' . esc_url( get_edit_post_link( $id, 'raw' ) ) . '">Modifier ce dossier</a></p>'; }

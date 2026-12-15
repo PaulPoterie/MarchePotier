@@ -50,7 +50,7 @@ Les shortcodes ont été supprimés : enregistrement des balises, recherche par 
 - Parcours navigateur contrôlé avec des comptes fictifs : accès votant, notation et confirmation, affichage des autres notes, configuration du responsable et ajout/retrait de ligne.
 - La suite couvre l’administrateur unique, les invitations, les droits, les votes simultanés et hors période, les blocs, le suivi des votes, les filtres personnels et les tris. Le nombre de vérifications réussies est affiché à chaque exécution ; conserver le résultat daté avec la livraison.
 - Un dépôt complet depuis une page utilisant le bloc a passé **15 vérifications HTTP** : session, six transferts de pièces, affectation à l’édition par ID, enregistrement et confirmation. Le formulaire public, la sélection publique et le placement du champ année ont aussi été vérifiés dans le navigateur.
-- Environnement essayé : WordPress 7.1 et PHP CLI 8.3 sur le site Local Windows. Les emails sont vérifiés par interception, pas par livraison réelle à des boîtes externes.
+- Environnement essayé : WordPress 7.2 et PHP CLI 8.3 sur le site Local Windows (suites relancées le 2026-12-15). Les emails sont vérifiés par interception, pas par livraison réelle à des boîtes externes.
 - Avec le compte administrateur marché, l’ouverture des écrans de création d’édition et de candidature, la sauvegarde d’une édition et la publication/modification/mise à la corbeille d’une page ont réussi. Le test de page utilise le mode code de WordPress : le canevas de l’éditeur visuel est resté vide dans le navigateur intégré, sans erreur de permission. Ce point visuel reste à vérifier dans le navigateur habituel.
 
 ## Branche et retour à la version précédente

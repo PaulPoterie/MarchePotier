@@ -63,7 +63,11 @@ try {
 	$wpdb->update( $wpdb->options, array( 'option_value' => $foreign ), array( 'option_name' => $key ) );
 	SubmissionLock::release();
 	marcpo_lock_check( $foreign === $read(), 'Un ancien propriétaire ne supprime pas le verrou de son successeur' );
-	marcpo_lock_check( 'marcpo_lock_busy' === marcpo_lock_join( marcpo_lock_worker( 'try' ) ) && $foreign === $read(), 'Un verrou ancien n’est pas volé sur la seule base de son âge' );
+	$busy = 'fresh-test-owner:' . time();
+	$wpdb->update( $wpdb->options, array( 'option_value' => $busy ), array( 'option_name' => $key ) );
+	marcpo_lock_check( 'marcpo_lock_busy' === marcpo_lock_join( marcpo_lock_worker( 'try' ) ) && $busy === $read(), 'Un verrou frais n’est pas volé' );
+	$wpdb->update( $wpdb->options, array( 'option_value' => $foreign ), array( 'option_name' => $key ) );
+	marcpo_lock_check( 'acquired' === marcpo_lock_join( marcpo_lock_worker( 'try' ) ) && null === $read(), 'Un verrou orphelin d’une journée est repris, puis libéré' );
 	$wpdb->delete( $wpdb->options, array( 'option_name' => $key, 'option_value' => $foreign ) );
 	wp_cache_delete( $key, 'options' );
 	marcpo_lock_check( 'acquired' === marcpo_lock_join( marcpo_lock_worker( 'exit' ) ) && null === $read(), 'La fin de requête libère un verrou oublié' );

@@ -2,7 +2,7 @@
 Contributors: pauligno
 Tags: pottery, applications, jury, events, gallery
 Requires at least: 6.6
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.2
 Stable tag: 0.19.6
 License: GPL-2.0-or-later
@@ -27,6 +27,7 @@ The plugin is available on WordPress.org and GitHub. Updating from versions 0.19
 * Application search, filters and sorting by name, submission date or points.
 * Direct selection or ratings from 0 to 5 by active jury members.
 * Voting progress table, selection history and filtered CSV exports.
+* Image ZIP export for the selected applicants of one edition: social media copies, supporting documents and the CSV, generated in batches with a progress bar.
 * Invitations and submission confirmations through WordPress email delivery.
 * Public exhibitor photographs, techniques, links and optional mapping with separate site and applicant consent.
 
@@ -64,6 +65,8 @@ Photos and supporting documents are WordPress Media Library attachments with ord
 
 Supporting documents have no special access protection. Their URLs can be opened without signing in. This does not display them in the selection gallery: that gallery only shows the selected product photographs and public presentation. Access to application management and CSV export still requires the appropriate WordPress permissions.
 
+Image ZIP exports are stored in the WordPress uploads directory under marcpo-exports, protected by .htaccess and index.php where the web server honours them. Each archive has a random name and is downloaded only through an authenticated WordPress administration request. An archive contains the CSV of the selected applicants of one edition and their social media copies, source-photo fallbacks and supporting documents. Old archives are not deleted automatically: organizers remove them from the export screen to free disk space.
+
 The technical marcpo_form_session cookie links browser sessions to transfers and is renewed for 24 hours. Answers and choices may be saved in browser localStorage under marcpo-candidate-draft: followed by the edition ID, with a maximum logical lifetime of 24 hours. Expired drafts are removed when the code next runs; a closed browser may retain them physically until another visit or manual deletion.
 
 Temporary uploads expire after 24 hours. Physical cleanup depends on subsequent reads and an hourly WordPress task; delayed WP-Cron execution can prolong storage. On confirmation, the existing attachments are assigned to the application without copying them; only the draft metadata is removed. Cleanup only deletes explicitly marked provisional media with no application reference. Ordinary unattached media are never collected.
@@ -87,7 +90,7 @@ Organizers must define retention periods and update their site's privacy policy 
 
 When switching from the former marche-potier package, deactivate the old plugin before activating this renamed package. WordPress may list them separately; do not activate both together.
 
-Documented local tests use WordPress 7.1 and PHP 8.3. Declared minimum versions do not represent a fully tested compatibility matrix.
+Documented local tests use WordPress 7.2 and PHP 8.3. Declared minimum versions do not represent a fully tested compatibility matrix.
 
 == Frequently Asked Questions ==
 

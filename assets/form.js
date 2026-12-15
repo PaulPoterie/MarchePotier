@@ -141,8 +141,10 @@ document.querySelectorAll('.marcpo-public form').forEach(form => {
       state.phase = 'failed'; state.status.textContent = error.message; state.retry.hidden = false;
     } finally { busy = false; state.progress.hidden = true; refresh(); pump(); }
   }
-  async function recover() {
-    restore.hidden = true; refresh();
+  const busyPattern = /enregistrement est en cours|autre enregistrement/i;
+  async function recover(attempt = 0) {
+    if ( 0 === attempt ) restore.hidden = true;
+    refresh();
     try {
       const result = await request(tokens('status'));
       if (result.redirect) { draft.clear(); window.location.assign(result.redirect); return; }
@@ -155,9 +157,19 @@ document.querySelectorAll('.marcpo-public form').forEach(form => {
         }
       });
       ready = true; refresh();
-    } catch (error) { notice.textContent = error.message; restore.hidden = false; }
+    } catch (error) {
+      // Un autre écrit du même brouillon tourne encore : nouvelle tentative automatique, sans bloquer l'écran.
+      if (busyPattern.test(error.message) && attempt < 3) {
+        const delay = [3, 6, 12][attempt];
+        notice.textContent = 'Enregistrement en cours — nouvelle tentative dans ' + delay + ' s…';
+        setTimeout(() => recover(attempt + 1), delay * 1000);
+        return;
+      }
+      notice.textContent = error.message; restore.hidden = false;
+    }
   }
-  restore.addEventListener('click', recover);
+  restore.addEventListener('click', () => recover(0));
+  let submissionRetries = 0;
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (!ready || busy || submitting) return;
@@ -177,7 +189,15 @@ document.querySelectorAll('.marcpo-public form').forEach(form => {
       draft.clear();
       window.location.assign(result.redirect);
     } catch (error) {
-      submitting = false; refresh(); notice.textContent = error.message + ' Vos réponses restent dans ce formulaire.';
+      submitting = false; refresh();
+      // Le reçu rend un nouvel envoi sans effet : une reprise automatique ne crée pas de doublon.
+      if (busyPattern.test(error.message) && submissionRetries < 2) {
+        const wait = 8 * (submissionRetries + 1); submissionRetries++;
+        notice.textContent = 'Enregistrement en cours — nouvelle tentative automatique dans ' + wait + ' s…';
+        setTimeout(() => { if (form.requestSubmit) { form.requestSubmit(); } else { form.dispatchEvent(new Event('submit', {cancelable: true})); } }, wait * 1000);
+        return;
+      }
+      notice.textContent = error.message + ' Vos réponses restent dans ce formulaire.';
     }
   });
   window.addEventListener('beforeunload', event => {
