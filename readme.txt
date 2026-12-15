@@ -4,7 +4,7 @@ Tags: pottery, applications, jury, events, gallery
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.19.7
+Stable tag: 0.19.8
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -186,6 +186,10 @@ Leaflet uses the BSD-2-Clause license. Its copyright notice and license text are
 Leaflet is a local library, separate from the IGN and OpenStreetMap services above. Its license does not replace service terms or map data licensing.
 
 == Changelog ==
+
+= 0.19.8 =
+
+* Show the edition name and year after the applicant name in the viewer title, so the team can confirm which market a dossier belongs to.
 
 = 0.19.7 =
 

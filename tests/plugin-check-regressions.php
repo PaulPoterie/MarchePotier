@@ -1,6 +1,6 @@
 <?php
 /** Runs inside votes-local.php, with its isolated fixtures and intercepted emails. */
-use MarchePotier\{Request,PublicForm,Fields,Gallery,VoteTracking,Records,Votes,MediaLibrary,CsvExport,Review,SubmissionLock};
+use MarchePotier\{Request,PublicForm,Fields,Gallery,VoteTracking,Records,Votes,MediaLibrary,CsvExport,Review,SubmissionLock,Blocks};
 
 $saved_get = $_GET; $saved_post = $_POST; $saved_server = $_SERVER;
 try {
@@ -82,6 +82,7 @@ try {
 	// Visionneuse : nom du potier, fichiers et dossiers voisins pour la navigation sans fermer le diaporama.
 	$viewer = Review::viewer_payload( $app );
 	marcpo_check( is_array( $viewer ) && $app === $viewer['id'] && '' !== $viewer['name'] && is_array( $viewer['files'] ) && is_string( $viewer['prev'] ) && is_string( $viewer['next'] ) && is_string( $viewer['url'] ), 'Visionneuse : nom du potier, fichiers et dossiers voisins fournis' );
+	marcpo_check( isset( $viewer['edition'] ) && is_string( $viewer['edition'] ) && Blocks::edition_label( $edition ) === $viewer['edition'] && str_contains( $viewer['edition'], '(' ), 'Visionneuse : nom de l’édition avec son année dans le titre' );
 	wp_set_current_user( 0 );
 	$viewer_denied = Review::viewer_payload( $app );
 	wp_set_current_user( 1 );

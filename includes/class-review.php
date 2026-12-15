@@ -142,9 +142,11 @@ final class Review {
 			$files[] = array( 'label' => PrivateFiles::slots()[ $slot ], 'url' => $url, 'type' => $pdf ? 'pdf' : 'image', 'preview' => $pdf ? add_query_arg( 'marcpo_inline', '1', $url ) : $url );
 		}
 		$nav = Records::navigation_targets( $id );
+		$edition = (int) ( $data['edition_id'] ?? 0 );
 		return array(
 			'id' => $id,
 			'name' => '' !== $name ? $name : (string) get_the_title( $id ),
+			'edition' => $edition ? Blocks::edition_label( $edition ) : '',
 			'url' => Records::view_url( $id, $nav['context'] ),
 			'position' => false !== $nav['position'] ? (int) $nav['position'] + 1 : 0,
 			'total' => (int) $nav['total'],

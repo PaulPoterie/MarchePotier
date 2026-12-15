@@ -16,6 +16,7 @@
         id: initialId,
         initial: initialId,
         name: host?.dataset.candidateName || '',
+        edition: host?.dataset.candidateEdition || '',
         prev: host?.dataset.candidatePrev || '',
         next: host?.dataset.candidateNext || '',
         url: window.location.href,
@@ -43,7 +44,8 @@
     let opener = null, overflow = '';
 
     function render() {
-        title.textContent = state.name || 'Dossier';
+        const heading = state.name || 'Dossier';
+        title.textContent = state.edition ? heading + ' / ' + state.edition : heading;
         const file = state.files[state.index];
         fileTitle.textContent = file ? file.label + ' — ' + (state.index + 1) + ' / ' + state.files.length : 'Aucune photo ni pièce dans ce dossier pour l’instant';
         filePrev.hidden = fileNext.hidden = state.files.length < 2;
@@ -85,7 +87,9 @@
     function apply(payload) {
         state.id = Number(payload.id) || 0;
         state.name = payload.name || '';
+        state.edition = payload.edition || '';
         state.prev = payload.prev || '';
+
         state.next = payload.next || '';
         state.url = payload.url || state.url;
         state.files = Array.isArray(payload.files) ? payload.files.map(file => ({
