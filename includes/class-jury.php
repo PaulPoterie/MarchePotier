@@ -29,16 +29,16 @@ final class Jury {
 		return admin_url( 'admin.php?page=marcpo-gestion' );
 	}
 	public static function install(): void {
-		if ( ! current_user_can( 'manage_options' ) || '3' === get_option( 'marcpo_jury_permissions_version' ) ) { return; }
-		add_role( 'marcpo_juror', '[Poterie Navarraise] Votant sélection', array( 'read' => true, 'marcpo_access_market' => true, 'marcpo_review_applications' => true ) );
-		Editions::rename_role( 'marcpo_juror', '[Poterie Navarraise] Votant sélection' );
+		if ( ! current_user_can( 'manage_options' ) || '4' === get_option( 'marcpo_jury_permissions_version' ) ) { return; }
+		add_role( 'marcpo_juror', '[Poterie Navarraise Plugin] Votant sélection', array( 'read' => true, 'marcpo_access_market' => true, 'marcpo_review_applications' => true ) );
+		Editions::rename_role( 'marcpo_juror', '[Poterie Navarraise Plugin] Votant sélection' );
 		foreach ( array( 'administrator', 'marcpo_organizer' ) as $name ) {
 			$role = get_role( $name );
 			if ( ! $role ) { return; }
 			$role->add_cap( 'marcpo_review_applications' );
 			$role->add_cap( 'marcpo_manage_jury' );
 		}
-		update_option( 'marcpo_jury_permissions_version', '3', false );
+		update_option( 'marcpo_jury_permissions_version', '4', false );
 		wp_get_current_user()->get_role_caps();
 	}
 	/**
@@ -89,7 +89,7 @@ final class Jury {
 		echo '<p><label for="marcpo-jury-mode"><strong>Mode de sélection</strong></label> <select id="marcpo-jury-mode" name="marcpo_jury[mode]"><option value="simple" ' . selected( $data['mode'], 'simple', false ) . '>Simple — sélection directe</option><option value="multiple" ' . selected( $data['mode'], 'multiple', false ) . '>Votes multiples — notes de 0 à 5</option></select></p>';
 		echo '<p class="description">En mode votes multiples, les notes restent modifiables à tout moment, avant, pendant et après les inscriptions.</p>';
 		echo '<h3>Administrateur du marché</h3><p>Un seul administrateur est obligatoire pour cette édition. Il peut créer, modifier, publier et supprimer les éditions, les candidatures, les pages et les articles du site, et gérer l’équipe. En mode simple, il décide de la sélection. En votes multiples, il donne aussi sa note de 0 à 5 et conserve la décision finale.</p>';
-		echo '<p class="description">Le rôle « [Poterie Navarraise] Administrateur marché » donne ces droits sur l’ensemble du site. Cet administrateur reçoit les nouvelles candidatures et les réponses des candidats.</p>';
+		echo '<p class="description">Le rôle « [Poterie Navarraise Plugin] Administrateur marché » donne ces droits sur l’ensemble du site. Cet administrateur reçoit les nouvelles candidatures et les réponses des candidats.</p>';
 		$uid = self::administrator( $post->ID ); $member = $data['members'][ $uid ] ?? array(); $user = get_userdata( $uid );
 		echo '<table class="form-table" role="presentation"><tr><th><label for="marcpo-administrator-name">Nom *</label></th><td><input class="regular-text" id="marcpo-administrator-name" name="marcpo_jury[administrator][name]" type="text" maxlength="120" required value="' . esc_attr( $member['name'] ?? '' ) . '"></td></tr>';
 		echo '<tr><th><label for="marcpo-administrator-email">Email *</label></th><td><input class="regular-text" id="marcpo-administrator-email" name="marcpo_jury[administrator][email]" type="email" required value="' . esc_attr( $user ? $user->user_email : '' ) . '"><p class="description">' . esc_html__( 'Pour remplacer l’administrateur, renseignez le nom et l’email de son remplaçant. En mode votes multiples, si celui-ci figure parmi les votants, décochez sa case « Actif » avant d’enregistrer.', 'poterie-navarraise-market-manager' ) . '</p></td></tr>';
@@ -98,7 +98,7 @@ final class Jury {
 		if ( isset( $member['invitation'] ) ) { echo '<p class="description">' . esc_html( $member['invitation'] ) . '</p>'; }
 		echo '</td></tr></table>';
 		echo '<p class="description">' . esc_html__( 'Un nouveau compte reçoit automatiquement une invitation au premier enregistrement pour choisir son mot de passe. Pour réinviter l’administrateur, utilisez son bouton d’envoi. Un compte existant conserve son mot de passe.', 'poterie-navarraise-market-manager' ) . '</p>';
-		echo '<fieldset id="marcpo-jury-voters"' . ( 'multiple' === $data['mode'] ? '' : ' hidden disabled' ) . '><legend><h3>Votant pour la sélection</h3></legend><p>Le rôle « [Poterie Navarraise] Votant sélection » permet de consulter les dossiers des éditions affectées, de voir toutes les notes et de modifier uniquement sa propre note. Les votants reçoivent les nouvelles candidatures en mode votes multiples. Le mode simple conserve leurs affectations et leurs notes, mais désactive la notation.</p>';
+		echo '<fieldset id="marcpo-jury-voters"' . ( 'multiple' === $data['mode'] ? '' : ' hidden disabled' ) . '><legend><h3>Votant pour la sélection</h3></legend><p>Le rôle « [Poterie Navarraise Plugin] Votant sélection » permet de consulter les dossiers des éditions affectées, de voir toutes les notes et de modifier uniquement sa propre note. Les votants reçoivent les nouvelles candidatures en mode votes multiples. Le mode simple conserve leurs affectations et leurs notes, mais désactive la notation.</p>';
 		self::member_table( $data );
 		echo '<p class="marcpo-jury-invite"><button type="submit" id="marcpo-voters-invite" class="button button-primary">' . esc_html__( 'Valider l’édition et envoyer les invitations', 'poterie-navarraise-market-manager' ) . '</button></p>';
 		echo '<p class="description">' . esc_html__( 'Ce bouton enregistre l’édition puis envoie une invitation aux votants dont la case « Envoyer une invitation » est cochée. Les nouveaux comptes reçoivent aussi une invitation à leur création.', 'poterie-navarraise-market-manager' ) . '</p>';

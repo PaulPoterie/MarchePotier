@@ -41,9 +41,9 @@ Each edition requires an internal market city ("Ville") below its year. It is no
 
 The administrator's "Enregistrer l’édition et envoyer l’invitation" button saves the edition and sends the invitation after validation. Complete the required fields first. A new edition remains a draft until published. New accounts are also invited automatically when first saved. Existing accounts keep their passwords; ordinary saves do not resend their invitations.
 
-Each edition has one administrator identified by name and email. The "[Poterie Navarraise] Administrateur marché" role can manage editions, applications, pages and posts across the site, including other accounts' content. It cannot access technical settings, plugins or native user management.
+Each edition has one administrator identified by name and email. The "[Poterie Navarraise Plugin] Administrateur marché" role can manage editions, applications, pages and posts across the site, including other accounts' content. It cannot access technical settings, plugins or native user management.
 
-The "[Poterie Navarraise] Votant sélection" role can review applications in assigned editions. In multiple voting mode, active jurors can see jury ratings and update their own rating at any time. Application closing dates do not close voting. Point totals never select a candidate automatically.
+The "[Poterie Navarraise Plugin] Votant sélection" role can review applications in assigned editions. In multiple voting mode, active jurors can see jury ratings and update their own rating at any time. Application closing dates do not close voting. Point totals never select a candidate automatically.
 
 Replacing an edition administrator does not revoke their site-wide WordPress permissions. A site administrator must remove those permissions when necessary.
 
@@ -191,6 +191,7 @@ Leaflet is a local library, separate from the IGN and OpenStreetMap services abo
 
 * Build the email header from the site name instead of a hardcoded brand in the organizer notification and the jury invitation.
 * Show each photo label once in the organizer email, including when the mail client blocks images and displays alternative text.
+* Rename the two WordPress roles to "[Poterie Navarraise Plugin] Administrateur marché" and "[Poterie Navarraise Plugin] Votant sélection", reapplied once on existing installations without changing role identifiers, capabilities or member assignments.
 
 = 0.19.11 =
 

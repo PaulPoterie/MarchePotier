@@ -73,8 +73,9 @@ Les réponses sont propres à chaque candidature : corriger une année ne doit p
 
 ### Droits : rôle du compte et affectation ne sont pas synonymes
 
-- `marcpo_organizer` est le rôle global **[Poterie Navarraise] Administrateur marché**. Ses droits de gestion concernent tout le site, pas uniquement les éditions dont il est le contact.
-- `marcpo_juror` est **[Poterie Navarraise] Votant sélection**. `Jury::can_view_edition()` et `can_view_application()` contrôlent l’affectation active à chaque accès.
+- `marcpo_organizer` est le rôle global **[Poterie Navarraise Plugin] Administrateur marché**. Ses droits de gestion concernent tout le site, pas uniquement les éditions dont il est le contact.
+- `marcpo_juror` est **[Poterie Navarraise Plugin] Votant sélection**. `Jury::can_view_edition()` et `can_view_application()` contrôlent l’affectation active à chaque accès.
+- Le libellé n’est qu’un nom affiché : les identifiants `marcpo_organizer` et `marcpo_juror` restent stables. Les versions `marcpo_permissions_version` **5** et `marcpo_jury_permissions_version` **4** réappliquent le libellé une fois sur les installations existantes, sans toucher aux capacités ni aux comptes.
 - `kind=administrator` dans une édition désigne son unique administrateur et contact. Le remplacer désactive son ancienne affectation ; cela ne révoque pas son rôle global WordPress.
 - Pour voter, même un administrateur doit être membre actif de cette édition. `Votes::record()` prend exclusivement le compte de la session ; aucun ID d’auteur envoyé par le navigateur n’est accepté.
 - `Jury::settings()` conserve les membres inactifs. `Jury::members()` ne renvoie que les actifs dont le compte existe : c’est cette liste qui sert aux totaux et aux destinataires.

@@ -3,7 +3,17 @@
 use MarchePotier\{Jury,Votes,Records,Editions,Review,Notifications};
 if ( ! isset( $state, $manager, $checks ) || PHP_SAPI !== 'cli' ) { exit; }
 
-marcpo_check( wp_roles()->role_names['marcpo_organizer'] === '[Poterie Navarraise] Administrateur marché' && wp_roles()->role_names['marcpo_juror'] === '[Poterie Navarraise] Votant sélection', 'Les deux rôles existants ont les nouveaux noms' );
+marcpo_check( wp_roles()->role_names['marcpo_organizer'] === '[Poterie Navarraise Plugin] Administrateur marché' && wp_roles()->role_names['marcpo_juror'] === '[Poterie Navarraise Plugin] Votant sélection', 'Les deux rôles existants ont les nouveaux noms' );
+// Migration d'une installation déjà en place : le libellé seul change, les identifiants restent stables.
+wp_set_current_user( 1 );
+$roles = wp_roles(); $roles->roles['marcpo_organizer']['name'] = '[Poterie Navarraise] Administrateur marché'; $roles->role_names['marcpo_organizer'] = '[Poterie Navarraise] Administrateur marché'; update_option( $roles->role_key, $roles->roles );
+update_option( 'marcpo_permissions_version', '4', false );
+Editions::install_permissions();
+marcpo_check( '[Poterie Navarraise Plugin] Administrateur marché' === wp_roles()->role_names['marcpo_organizer'] && '5' === get_option( 'marcpo_permissions_version' ), 'Renommage du rôle administrateur appliqué à une installation existante' );
+$roles = wp_roles(); $roles->roles['marcpo_juror']['name'] = '[Poterie Navarraise] Votant sélection'; $roles->role_names['marcpo_juror'] = '[Poterie Navarraise] Votant sélection'; update_option( $roles->role_key, $roles->roles );
+update_option( 'marcpo_jury_permissions_version', '3', false );
+Jury::install();
+marcpo_check( '[Poterie Navarraise Plugin] Votant sélection' === wp_roles()->role_names['marcpo_juror'] && '4' === get_option( 'marcpo_jury_permissions_version' ), 'Renommage du rôle votant appliqué à une installation existante' );
 wp_set_current_user( $manager );
 foreach ( array( 'post', 'page', 'marcpo_edition', 'marcpo_candidature' ) as $type ) {
 	$object = get_post_type_object( $type );

@@ -26,7 +26,7 @@ final class Editions {
 
 	/** Migration idempotente, y compris lors d'une mise à jour sans réactivation. */
 	public static function install_permissions(): void {
-		if ( '4' === get_option( 'marcpo_permissions_version' ) || ! current_user_can( 'manage_options' ) ) {
+		if ( '5' === get_option( 'marcpo_permissions_version' ) || ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
 		$admin = get_role( 'administrator' );
@@ -34,7 +34,7 @@ final class Editions {
 			return;
 		}
 		$admin->add_cap( 'marcpo_manage_editions' );
-		add_role( 'marcpo_organizer', '[Poterie Navarraise] Administrateur marché', array( 'read' => true, 'marcpo_manage_editions' => true ) );
+		add_role( 'marcpo_organizer', '[Poterie Navarraise Plugin] Administrateur marché', array( 'read' => true, 'marcpo_manage_editions' => true ) );
 		$organizer = get_role( 'marcpo_organizer' );
 		if ( $organizer ) {
 			$organizer->add_cap( 'marcpo_manage_editions' );
@@ -46,8 +46,8 @@ final class Editions {
 			}
 			$organizer->add_cap( 'manage_categories' );
 		}
-		self::rename_role( 'marcpo_organizer', '[Poterie Navarraise] Administrateur marché' );
-		update_option( 'marcpo_permissions_version', '4', false );
+		self::rename_role( 'marcpo_organizer', '[Poterie Navarraise Plugin] Administrateur marché' );
+		update_option( 'marcpo_permissions_version', '5', false );
 		wp_get_current_user()->get_role_caps();
 	}
 
