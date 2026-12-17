@@ -107,7 +107,7 @@ Le consentement à la présentation publique en cas de sélection est obligatoir
 
 Une même adresse email ne peut déposer deux candidatures pour la même édition, y compris si une candidature est à la corbeille. Pour une autre édition, un nouveau dossier est possible. Nom, prénom et email servent au rapprochement de l’historique ; une identité différente avec le même email peut apparaître sur une autre ligne.
 
-Après validation, l’écran de remerciement s’affiche à la place du formulaire. Il rappelle de vérifier le dossier des courriers indésirables (spam) si la confirmation par email n’arrive pas. Le bouton **Nouvelle candidature** y ramène à un formulaire vierge sans recharger la confirmation.
+Après validation, l’écran de remerciement s’affiche à la place du formulaire. Il rappelle de vérifier le dossier des courriers indésirables (spam) si la confirmation par email n’arrive pas. Le bouton **Nouvelle candidature** y ramène à un formulaire vierge avec une **nouvelle session** : la candidature précédente n’est pas rouverte et un autre potier peut candidater sur le même appareil.
 
 ## 6. Recevoir les confirmations
 

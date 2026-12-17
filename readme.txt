@@ -194,6 +194,7 @@ Leaflet is a local library, separate from the IGN and OpenStreetMap services abo
 * Retry a piece automatically after 15, 30, 45 and 60 seconds when a transfer is interrupted or the draft is busy.
 * Include the applicant's last and first name in the organizer notification subject, after "Nouvelle candidature".
 * Send candidate, organizer and jury notifications after the HTTP response when the server supports it, with a WP-Cron event only as a crash fallback when WP-Cron is active and a send at the end of the request otherwise; a slow mail server can no longer delay or interrupt the confirmation, which also falls back to the durable draft receipt.
+* Start a fresh form session when Nouvelle candidature is used after a confirmation, so the previous submission receipt is not reopened.
 * Clarify the draft retry button and the piece-transfer busy message.
 
 = 0.19.8 =

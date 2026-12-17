@@ -27,6 +27,12 @@ final class PublicForm {
 		$value = isset( $_COOKIE[ self::COOKIE ] ) && is_string( $_COOKIE[ self::COOKIE ] ) ? wp_unslash( $_COOKIE[ self::COOKIE ] ) : '';
 		return is_string( $value ) && preg_match( '/^[a-f0-9]{64}$/D', $value ) ? $value : '';
 	}
+	/** Renouvelle la session du formulaire : une nouvelle candidature ne doit pas rouvrir l'ancien reçu. */
+	private static function rotate_session(): void {
+		$value = bin2hex( random_bytes( 32 ) );
+		setcookie( self::COOKIE, $value, array( 'expires' => time() + DAY_IN_SECONDS, 'path' => '/', 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax' ) );
+		$_COOKIE[ self::COOKIE ] = $value;
+	}
 	private static function signature( int $edition, string $issued, string $random ): string {
 		return hash_hmac( 'sha256', self::session() . '|' . $edition . '|' . $issued . '|' . $random, wp_salt( 'nonce' ) );
 	}
@@ -38,6 +44,8 @@ final class PublicForm {
 		nocache_headers();
 		if ( 'INVALID' === Request::method() ) { status_header( 405 ); return; }
 		if ( 'POST' !== Request::method() ) {
+			// « Nouvelle candidature » : session neuve, sans le reçu de la candidature précédente.
+			if ( null !== Request::query( 'marcpo_new' ) ) { self::rotate_session(); wp_safe_redirect( remove_query_arg( 'marcpo_new' ) . '#marcpo-inscription' ); exit; }
 			$value = self::session() ?: bin2hex( random_bytes( 32 ) );
 			setcookie( self::COOKIE, $value, array( 'expires' => time() + DAY_IN_SECONDS, 'path' => '/', 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax' ) );
 			$_COOKIE[ self::COOKIE ] = $value;
@@ -229,12 +237,13 @@ final class PublicForm {
 		// Confirmation : reçu temporaire, ou reçu durable du brouillon si la redirection a perdu le transient.
 		$sent = null !== Request::query( 'marcpo_sent' );
 		$receipt = $sent && self::session() ? (int) get_transient( 'marcpo_receipt_' . hash( 'sha256', self::session() ) ) : 0;
-		if ( $sent && self::session() && ( $receipt === $edition || UploadDrafts::receipt( UploadDrafts::key( self::session(), $edition ) ) ) ) {
+		$confirmed = $sent && self::session() && ( $receipt === $edition || UploadDrafts::receipt( UploadDrafts::key( self::session(), $edition ) ) );
+		if ( $confirmed ) {
 			// Le paramètre marcpo_sent reste dans l'URL après la redirection : le bouton recharge la page sans lui.
 			echo '<div class="marcpo-success" data-marcpo-edition="' . esc_attr( $edition ) . '"><p class="marcpo-success-message" role="status">' . nl2br( esc_html( Editions::thank_you( $edition ) ) ) . '</p>';
 			// Rappel fixe, indépendant du texte « merci » propre à l'édition : une confirmation classée en indésirable a déjà été signalée.
 			echo '<p class="marcpo-success-hint">' . esc_html( 'Si vous ne recevez pas la confirmation par email dans les minutes qui suivent, vérifiez votre dossier de courriers indésirables (spam) avant de nous contacter.' ) . '</p>';
-			echo '<p><a class="marcpo-new-application" href="' . esc_url( get_permalink() . '#marcpo-inscription' ) . '">Nouvelle candidature</a></p></div></section>';
+			echo '<p><a class="marcpo-new-application" href="' . esc_url( add_query_arg( 'marcpo_new', '1', get_permalink() ) . '#marcpo-inscription' ) . '">Nouvelle candidature</a></p></div></section>';
 			return ob_get_clean();
 		}
 		if ( self::$error ) { echo '<div class="marcpo-error" role="alert">' . esc_html( self::$error->get_error_message() ) . '<p>Vos réponses restent ci-dessous. Sélectionnez à nouveau les fichiers avant de renvoyer.</p></div>'; }
