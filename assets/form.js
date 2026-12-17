@@ -100,11 +100,11 @@ document.querySelectorAll('.marcpo-public form').forEach(form => {
     data.append('marcpo_upload_operation', operation);
     return data;
   }
-  function request(data, onProgress) {
+  function request(data, onProgress, timeout = 10 * 60 * 1000) {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open('POST', endpoint.href);
-      xhr.timeout = 10 * 60 * 1000;
+      xhr.timeout = timeout;
       if (onProgress) xhr.upload.onprogress = event => onProgress(event.lengthComputable ? Math.min(100, Math.round(event.loaded / event.total * 100)) : null);
       xhr.onload = () => {
         let result;
@@ -161,7 +161,7 @@ document.querySelectorAll('.marcpo-public form').forEach(form => {
     if ( 0 === attempt ) restore.hidden = true;
     refresh();
     try {
-      const result = await request(tokens('status'));
+      const result = await request(tokens('status'), null, 20000);
       if (result.redirect) { draft.clear(); window.location.assign(result.redirect); return; }
       draft.syncExpiry(result.expires);
       revision = result.revision;
@@ -198,7 +198,7 @@ document.querySelectorAll('.marcpo-public form').forEach(form => {
     data.append('marcpo_revision', revision);
     submitting = true; refresh(); notice.textContent = 'Enregistrement de votre candidature…';
     try {
-      const result = await request(data);
+      const result = await request(data, null, 90000);
       submitting = false;
       if (!result.redirect) throw new Error('Confirmation du serveur incomplète. Réessayez.');
       draft.clear();
@@ -212,6 +212,11 @@ document.querySelectorAll('.marcpo-public form').forEach(form => {
         setTimeout(() => { if (form.requestSubmit) { form.requestSubmit(); } else { form.dispatchEvent(new Event('submit', {cancelable: true})); } }, wait * 1000);
         return;
       }
+      // La validation a pu aboutir côté serveur avant une coupure : vérifier le reçu avant d'afficher l'erreur.
+      try {
+        const state = await request(tokens('status'), null, 20000);
+        if (state.redirect) { draft.clear(); window.location.assign(state.redirect); return; }
+      } catch (_) { /* garde le message d'origine */ }
       notice.textContent = error.message + ' Vos réponses restent dans ce formulaire.';
     }
   });

@@ -3,6 +3,21 @@ namespace MarchePotier;
 defined( 'ABSPATH' ) || exit;
 
 final class Notifications {
+	public static function hooks(): void {
+		add_action( 'marcpo_notify_application', array( self::class, 'send' ), 10, 1 );
+	}
+
+	/**
+	 * Programme les emails après la réponse HTTP : un serveur mail lent ne peut plus retarder
+	 * ni interrompre l'écran de confirmation. Repli immédiat si WP-Cron est désactivé.
+	 */
+	public static function schedule( int $app ): void {
+		if ( ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) || ! function_exists( 'wp_schedule_single_event' ) ) { self::send( $app ); return; }
+		$scheduled = wp_schedule_single_event( time(), 'marcpo_notify_application', array( $app ) );
+		if ( is_wp_error( $scheduled ) || false === $scheduled ) { self::send( $app ); return; }
+		if ( function_exists( 'spawn_cron' ) ) { spawn_cron(); }
+	}
+
 	/** Résumé en texte brut des réponses validées ; les emails ne contiennent pas les pièces en annexe. */
 	public static function summary( array $data ): string {
 		$lines = array();

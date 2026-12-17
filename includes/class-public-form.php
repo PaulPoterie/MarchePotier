@@ -193,7 +193,8 @@ final class PublicForm {
 			if ( ! $ok ) { foreach ( array_reverse( $created ) as $id ) { wp_delete_post( $id, true ); } if ( ! $draft ) { PrivateFiles::remove( $files ); } }
 			SubmissionLock::release();
 			if ( $ok && ! empty( $created ) && isset( $app ) && is_int( $app ) ) {
-				try { Notifications::send( $app ); } catch ( \Throwable $error ) { update_post_meta( $app, '_marcpo_mail_error', 'failed' ); }
+				// Emails programmés après la réponse : la confirmation ne dépend plus du serveur mail.
+				try { Notifications::schedule( $app ); } catch ( \Throwable $error ) { update_post_meta( $app, '_marcpo_mail_error', 'failed' ); }
 			}
 		}
 	}
@@ -227,7 +228,10 @@ final class PublicForm {
 		ob_start();
 		echo '<section id="marcpo-inscription" class="marcpo-public"><p class="marcpo-eyebrow">Marché de potiers · Inscription</p><h2>Votre candidature — ' . esc_html( Blocks::edition_title( $edition ) ) . '</h2>';
 		echo wp_kses_post( Editions::introduction( $edition ) );
-		if ( ( null !== Request::query( 'marcpo_sent' ) ) && self::session() && (int) get_transient( 'marcpo_receipt_' . hash( 'sha256', self::session() ) ) === $edition ) {
+		// Confirmation : reçu temporaire, ou reçu durable du brouillon si la redirection a perdu le transient.
+		$sent = null !== Request::query( 'marcpo_sent' );
+		$receipt = $sent && self::session() ? (int) get_transient( 'marcpo_receipt_' . hash( 'sha256', self::session() ) ) : 0;
+		if ( $sent && self::session() && ( $receipt === $edition || UploadDrafts::receipt( UploadDrafts::key( self::session(), $edition ) ) ) ) {
 			// Le paramètre marcpo_sent reste dans l'URL après la redirection : le bouton recharge la page sans lui.
 			echo '<div class="marcpo-success" data-marcpo-edition="' . esc_attr( $edition ) . '"><p class="marcpo-success-message" role="status">' . nl2br( esc_html( Editions::thank_you( $edition ) ) ) . '</p>';
 			// Rappel fixe, indépendant du texte « merci » propre à l'édition : une confirmation classée en indésirable a déjà été signalée.

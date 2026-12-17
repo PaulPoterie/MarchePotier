@@ -29,6 +29,7 @@ final class Plugin {
 		add_action( 'admin_init', array( SubmissionLock::class, 'sweep' ), 20 );
 		PrivateFiles::hooks();
 		PublicForm::hooks();
+		Notifications::hooks();
 		UploadDrafts::hooks();
 		// Le parent doit exister avant les sous-pages pour que WordPress calcule leurs hooks.
 		add_action( 'admin_menu', array( self::class, 'register_menu' ), 5 );
