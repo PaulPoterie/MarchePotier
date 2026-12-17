@@ -66,11 +66,15 @@ document.querySelectorAll('.marcpo-public form').forEach(form => {
     const preview = document.createElement('img');
     preview.className = 'marcpo-upload-preview'; preview.alt = 'Aperçu du fichier choisi'; preview.hidden = true;
     input.after(preview, status, progress, retry);
-    const state = {input, status, progress, retry, preview, phase: 'empty', file: null, url: ''};
-    retry.addEventListener('click', () => { state.phase = 'queued'; retry.hidden = true; pump(); });
+    const state = {input, status, progress, retry, preview, phase: 'empty', file: null, url: '', timer: null, retries: 0};
+    retry.addEventListener('click', () => {
+      clearTimeout(state.timer); state.timer = null; state.retries = 0;
+      state.phase = 'queued'; retry.hidden = true; pump();
+    });
     input.addEventListener('change', () => {
       const file = input.files[0];
       if (!file) return;
+      clearTimeout(state.timer); state.timer = null; state.retries = 0;
       state.file = file; state.phase = 'failed'; input.required = true;
       if (state.url) URL.revokeObjectURL(state.url);
       preview.hidden = true; retry.hidden = true; progress.hidden = true;
@@ -115,7 +119,7 @@ document.querySelectorAll('.marcpo-public form').forEach(form => {
     });
   }
   function refresh() {
-    submit.disabled = !ready || busy || submitting || states.some(state => state.phase === 'queued');
+    submit.disabled = !ready || busy || submitting || states.some(state => state.phase === 'queued' || state.phase === 'waiting');
     // L'ajout de pièces reste possible même si la vérification de l'état échoue ou est en cours.
     states.forEach(state => { state.input.disabled = submitting || state.phase === 'sending'; });
     if (ready && !submitting) notice.textContent = states.filter(state => state.phase === 'done').length + ' / ' + states.length + ' pièces reçues. ' + (busy ? 'Transfert en cours…' : 'Validez ensuite votre candidature avec le bouton ci-dessous.');
@@ -140,7 +144,16 @@ document.querySelectorAll('.marcpo-public form').forEach(form => {
       state.status.textContent = 'Reçu : ' + result.files[state.input.name];
       state.progress.value = 100;
     } catch (error) {
-      state.phase = 'failed'; state.status.textContent = error.message; state.retry.hidden = false;
+      // Verrou momentanément occupé ou connexion coupée : reprise automatique avec délai progressif.
+      const transient = /enregistrement est en cours|envoi de pièce est en cours|connexion interrompue|trop lente/i.test(error.message);
+      if (transient && state.retries < 4) {
+        const delay = [15, 30, 45, 60][state.retries];
+        state.retries += 1; state.phase = 'waiting';
+        state.status.textContent = 'Nouvelle tentative dans ' + delay + ' s…';
+        state.timer = setTimeout(() => { state.timer = null; state.phase = 'queued'; pump(); }, delay * 1000);
+      } else {
+        state.phase = 'failed'; state.status.textContent = error.message; state.retry.hidden = false;
+      }
     } finally { busy = false; state.progress.hidden = true; refresh(); pump(); }
   }
   const busyPattern = /enregistrement est en cours|autre enregistrement/i;

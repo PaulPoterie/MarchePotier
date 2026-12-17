@@ -44,22 +44,33 @@ final class UploadDrafts {
 		}
 		return array( 'files' => $files, 'revision' => $data['revision'] ?? '', 'expires' => $data['expires'] ?? 0 );
 	}
-	/** Appelé sous verrou ; enregistrer le remplacement avant de retirer l'ancienne pièce temporaire. */
-	public static function upload( string $key, string $slot, array $uploads ): array|\WP_Error {
-		$data = self::read( $key );
+	/**
+	 * Enregistre la pièce reçue sans verrou : le stockage du fichier ne touche aucun état partagé.
+	 * Le rattachement au brouillon se fait ensuite brièvement sous verrou via attach_piece().
+	 */
+	public static function store_piece( string $key, string $slot, array $uploads ): array|\WP_Error {
 		if ( self::receipt( $key ) ) { return new \WP_Error( 'submitted', 'Cette candidature est déjà enregistrée. Rechargez la page pour afficher la confirmation.' ); }
 		if ( ! isset( PrivateFiles::slots()[ $slot ], $uploads[ $slot ] ) ) { return new \WP_Error( 'upload', 'Sélectionnez un fichier pour cette pièce.' ); }
 		$stored = PrivateFiles::store( array( $slot => $uploads[ $slot ] ), true, $key );
 		if ( is_wp_error( $stored ) ) { return $stored; }
 		if ( empty( $stored[ $slot ] ) ) { return new \WP_Error( 'upload', 'Le fichier n’a pas été reçu.' ); }
 		$stored[ $slot ]['label'] = $stored[ $slot ]['original_name'];
+		return array( 'slot' => $slot, 'file' => $stored[ $slot ] );
+	}
+
+	/**
+	 * Appelé sous verrou : rattache la pièce déjà stockée, renvoie l'ancienne à supprimer hors verrou.
+	 * Toute erreur retire la pièce nouvellement stockée pour ne pas laisser de média orphelin.
+	 */
+	public static function attach_piece( string $key, string $slot, array $file ): array|\WP_Error {
+		$data = self::read( $key );
+		if ( self::receipt( $key ) ) { PrivateFiles::remove( array( $slot => $file ) ); return new \WP_Error( 'submitted', 'Cette candidature est déjà enregistrée. Rechargez la page pour afficher la confirmation.' ); }
 		$old = $data['files'][ $slot ] ?? null;
-		$data['files'][ $slot ] = $stored[ $slot ];
+		$data['files'][ $slot ] = $file;
 		$data['expires'] = $data['expires'] ?? time() + DAY_IN_SECONDS;
 		$data['revision'] = bin2hex( random_bytes( 16 ) );
-		if ( ! update_option( $key, $data, false ) ) { PrivateFiles::remove( $stored ); return new \WP_Error( 'storage', 'La pièce n’a pas pu être conservée. Réessayez.' ); }
-		if ( $old ) { MediaLibrary::discard_draft( array( $old ) ); }
-		return self::state( $data );
+		if ( ! update_option( $key, $data, false ) ) { PrivateFiles::remove( array( $slot => $file ) ); return new \WP_Error( 'storage', 'La pièce n’a pas pu être conservée. Réessayez.' ); }
+		return array( 'state' => self::state( $data ), 'old' => $old ? array( $slot => $old ) : array() );
 	}
 	/** Reuse the exact provisional attachments. The caller must not delete them on submission failure. */
 	public static function files( string $key, string $revision ): array|\WP_Error {

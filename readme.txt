@@ -190,6 +190,8 @@ Leaflet is a local library, separate from the IGN and OpenStreetMap services abo
 = 0.19.9 =
 
 * Keep the public application form usable after an interrupted file transfer: the draft status is read without the write lock, file inputs stay available, and an abandoned draft lock is recovered after two minutes instead of ten.
+* Store each uploaded file outside the draft lock and take the lock only for the short draft update, so a long transfer can no longer leave the draft blocked.
+* Retry a piece automatically after 15, 30, 45 and 60 seconds when a transfer is interrupted or the draft is busy.
 * Clarify the draft retry button and the piece-transfer busy message.
 
 = 0.19.8 =

@@ -85,24 +85,23 @@ final class PublicForm {
 				if ( ! empty( $result['submitted'] ) ) { self::success( $edition ); }
 				wp_send_json_success( $result );
 			}
-			if ( ! SubmissionLock::acquire( 'draft:' . $draft ) ) { self::fail( new \WP_Error( 'busy', 'Un envoi de pièce est en cours pour ce dossier. Réessayez dans quelques instants.' ) ); return; }
-			try {
-				if ( ! Editions::is_open( $edition ) ) {
-					$result = new \WP_Error( 'closed', 'Les candidatures sont fermées pour cette édition.' );
-				} else {
-					$rate = 'marcpo_upload_rate_' . hash_hmac( 'sha256', Request::remote_address(), wp_salt() );
-					$attempts = (int) get_transient( $rate );
-					if ( $attempts >= 90 ) { $result = new \WP_Error( 'rate', 'Trop de transferts. Réessayez dans quinze minutes.' ); }
-					else {
-						set_transient( $rate, $attempts + 1, 900 );
-						$slot = Request::post( 'marcpo_slot' ) ?? '';
-						$uploads = Request::uploads();
-						$result = is_wp_error( $uploads ) ? $uploads : UploadDrafts::upload( $draft, $slot, $uploads );
-					}
-				}
-			} finally { SubmissionLock::release(); }
-			if ( is_wp_error( $result ) ) { self::fail( $result ); return; }
-			wp_send_json_success( $result );
+			if ( ! Editions::is_open( $edition ) ) { self::fail( new \WP_Error( 'closed', 'Les candidatures sont fermées pour cette édition.' ) ); return; }
+			$rate = 'marcpo_upload_rate_' . hash_hmac( 'sha256', Request::remote_address(), wp_salt() );
+			$attempts = (int) get_transient( $rate );
+			if ( $attempts >= 90 ) { self::fail( new \WP_Error( 'rate', 'Trop de transferts. Réessayez dans quinze minutes.' ) ); return; }
+			set_transient( $rate, $attempts + 1, 900 );
+			$requested_slot = Request::post( 'marcpo_slot' );
+			$slot = is_string( $requested_slot ) ? $requested_slot : '';
+			$uploads = Request::uploads();
+			// Stockage hors verrou : le fichier ne touche aucun état partagé, seule la mise à jour du brouillon en a besoin.
+			$stored = is_wp_error( $uploads ) ? $uploads : UploadDrafts::store_piece( $draft, $slot, $uploads );
+			if ( is_wp_error( $stored ) ) { self::fail( $stored ); return; }
+			if ( ! SubmissionLock::acquire( 'draft:' . $draft ) ) { PrivateFiles::remove( array( $stored['slot'] => $stored['file'] ) ); self::fail( new \WP_Error( 'busy', 'Un envoi de pièce est en cours pour ce dossier. Réessayez dans quelques instants.' ) ); return; }
+			try { $attached = UploadDrafts::attach_piece( $draft, $stored['slot'], $stored['file'] ); }
+			finally { SubmissionLock::release(); }
+			if ( is_wp_error( $attached ) ) { self::fail( $attached ); return; }
+			if ( ! empty( $attached['old'] ) ) { MediaLibrary::discard_draft( $attached['old'] ); }
+			wp_send_json_success( $attached['state'] );
 		}
 		// Débit limité par adresse réseau hachée et fenêtre courte ; aucun IP brut conservé.
 		$rate = 'marcpo_rate_' . hash_hmac( 'sha256', Request::remote_address(), wp_salt() );
