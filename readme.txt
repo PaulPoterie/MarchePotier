@@ -4,7 +4,7 @@ Tags: pottery, applications, jury, events, gallery
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.19.10
+Stable tag: 0.19.11
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -71,7 +71,7 @@ The technical marcpo_form_session cookie links browser sessions to transfers and
 
 Temporary uploads expire after 24 hours. Physical cleanup depends on subsequent reads and an hourly WordPress task; delayed WP-Cron execution can prolong storage. On confirmation, the existing attachments are assigned to the application without copying them; only the draft metadata is removed. Cleanup only deletes explicitly marked provisional media with no application reference. Ordinary unattached media are never collected.
 
-Rate limiting stores counters associated with an HMAC of the IP address, with a fifteen-minute expiry renewed on counted attempts. Missing or invalid IP addresses share a fallback bucket. These counters do not contain raw IP addresses; hosting or provider logs may independently retain them.
+Rate limiting stores counters associated with an HMAC of the form session and the IP address, with a fifteen-minute expiry renewed on counted attempts. Missing or invalid IP addresses share a fallback bucket. These counters do not contain raw IP addresses; hosting or provider logs may independently retain them.
 
 Confirmed applications, identity records and votes have no automatic retention period. Replacing a file or permanently deleting an application preserves its confirmed media for reuse. Delete unwanted confirmed media explicitly from the Media Library. Deleting an application removes its votes but does not erase every record associated with the person. This version does not integrate WordPress personal data export or erasure tools and does not purge data on uninstall.
 
@@ -187,10 +187,16 @@ Leaflet is a local library, separate from the IGN and OpenStreetMap services abo
 
 == Changelog ==
 
+= 0.19.11 =
+
+* Keep the scheduled notification fallback when a recipient is busy: the check read the send result backwards, so a busy recipient lost its retry instead of keeping it.
+* Open the viewer file link in a new tab on a plain click and leave the viewer open behind it, while modified clicks keep working.
+* Check the notification busy contract with a regression test, alongside the existing integration suites.
+
 = 0.19.10 =
 
 * Count transfer attempts per session as well as per address, so several applicants on the same network are not blocked together.
-* Keep the scheduled notification fallback when a recipient was busy, wait only three seconds on a busy draft, and preserve Ctrl/Command+click on the viewer file link.
+* Wait only three seconds on a busy draft and preserve Ctrl/Command+click on the viewer file link.
 
 = 0.19.9 =
 

@@ -200,6 +200,14 @@ try {
 	marcpo_check( $candidate_notice && in_array( 'Content-Type: text/plain; charset=UTF-8', $candidate_notice['headers'], true ) && ! str_contains( $candidate_notice['message'], '<html' ), 'Confirmation candidat en texte simple' );
 	marcpo_check( $candidate_notice && str_contains( $candidate_notice['subject'], (string) get_bloginfo( 'name' ) ) && str_contains( $candidate_notice['subject'], 'Confirmation de candidature' ) && ! str_contains( $candidate_notice['subject'], 'Poterie Navarraise . Candidature' ), 'Objet de confirmation construit avec le nom du site, sans marque codée en dur' );
 	Notifications::send( $app ); marcpo_check( count( $mails ) - $before_mails === 5, 'Notifications non répétées après un second appel' );
+	// Contrat de send() : un destinataire dont le verrou est tenu est marqué occupé et send() le signale,
+	// pour que queue() conserve l'événement de secours au lieu de l'effacer.
+	$busy_result = false;
+	marcpo_check( SubmissionLock::acquire( 'mail:' . $app . ':candidate' ), 'Verrou de notification pris pour le test de contention' );
+	try { $busy_result = Notifications::send( $app ); }
+	finally { SubmissionLock::release(); }
+	marcpo_check( true === $busy_result && get_post_meta( $app, '_marcpo_mail_error', true ) === 'busy', 'send() signale un destinataire occupé pour conserver le secours planifié' );
+	delete_post_meta( $app, '_marcpo_mail_error' );
 	// Miniatures : une photo produit réelle doit apparaître en taille medium pour l’équipe, jamais pour le candidat.
 	$mail_dir = wp_upload_dir();
 	$mail_image = imagecreatetruecolor( 600, 900 ); imagefill( $mail_image, 0, 0, imagecolorallocate( $mail_image, 210, 180, 140 ) );

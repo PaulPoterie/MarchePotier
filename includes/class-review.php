@@ -44,7 +44,7 @@ final class Review {
 			if ( ! in_array( Request::query( 'page' ) ?? '', array( 'marcpo-gestion', 'marcpo-dossier' ), true ) ) { return; }
 			if ( 'marcpo-dossier' === ( Request::query( 'page' ) ?? '' ) ) {
 				wp_enqueue_style( 'marcpo-viewer', plugins_url( '../assets/viewer.css', __FILE__ ), array(), '0.19.7' );
-				wp_enqueue_script( 'marcpo-viewer', plugins_url( '../assets/viewer.js', __FILE__ ), array(), '0.19.7', true );
+				wp_enqueue_script( 'marcpo-viewer', plugins_url( '../assets/viewer.js', __FILE__ ), array(), '0.19.11', true );
 			}
 			wp_enqueue_style( 'marcpo-review', plugins_url( '../assets/review.css', __FILE__ ), array(), '0.19.7' );
 			wp_enqueue_script( 'marcpo-review', plugins_url( '../assets/review.js', __FILE__ ), array(), '0.19.1', true );

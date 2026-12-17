@@ -131,10 +131,8 @@
         }
     }
 
-    openLink.addEventListener('click', event => {
-      // Ctrl/Cmd/maj/alt et clic-milieu conservent l'ouverture dans un nouvel onglet.
-      if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) event.preventDefault();
-    });
+    // « Ouvrir le fichier » est un lien target=_blank : le clic simple ouvre le fichier dans un onglet,
+    // sans fermer la visionneuse. Aucun preventDefault ici.
     links.forEach((link, position) => link.addEventListener('click', event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
         event.preventDefault();

@@ -20,7 +20,7 @@ final class Notifications {
 		register_shutdown_function( static function () use ( $app, $fallback ): void {
 			if ( function_exists( 'fastcgi_finish_request' ) ) { fastcgi_finish_request(); }
 			$busy = false;
-			try { $busy = self::send( $app ) === false; }
+			try { $busy = self::send( $app ); }
 			catch ( \Throwable $error ) { update_post_meta( $app, '_marcpo_mail_error', 'failed' ); }
 			// Un destinataire trouvé occupé garde le secours planifié : l'email partira à l'échéance.
 			if ( ! $busy && false !== $fallback && ! is_wp_error( $fallback ) ) { wp_clear_scheduled_hook( 'marcpo_notify_application', array( $app ) ); }
