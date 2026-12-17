@@ -112,9 +112,12 @@ final class Notifications {
 	}
 	/** Version HTML réservée aux organisateurs et votants ; seules les photos publiques y figurent. */
 	private static function html_body( string $title, int $app, string $summary, array $data, string $view_url ): string {
+		// Le bandeau reprend le nom du site comme les objets : aucune marque d'un autre organisateur.
+		$site = sanitize_text_field( wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES ) );
+		$kicker = '' !== $site ? $site . ' · CANDIDATURE' : 'CANDIDATURE';
 		$message = '<!doctype html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;background:#f6f3ef;color:#292524;font-family:Arial,sans-serif;font-size:16px;line-height:1.6">';
 		$message .= '<table role="presentation" style="width:100%;border-collapse:collapse"><tr><td style="padding:24px 12px"><table role="presentation" style="width:100%;max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e7e0d8;border-collapse:collapse"><tr><td style="padding:28px">';
-		$message .= '<p style="margin:0;color:#76533c;font-size:13px;font-weight:bold">POTERIE NAVARRAISE · CANDIDATURE</p><h1 style="margin:8px 0 6px;font-size:22px;line-height:1.3">' . esc_html( $title ) . '</h1>';
+		$message .= '<p style="margin:0;color:#76533c;font-size:13px;font-weight:bold">' . esc_html( $kicker ) . '</p><h1 style="margin:8px 0 6px;font-size:22px;line-height:1.3">' . esc_html( $title ) . '</h1>';
 		$message .= '<p style="margin:0;color:#686059">Dossier n° ' . esc_html( (string) $app ) . '</p>';
 		$images = self::image_previews( $data );
 		if ( '' !== $images ) { $message .= '<h2 style="margin:24px 0 8px;font-size:17px">Photos</h2><table role="presentation" style="border-collapse:collapse;width:100%">' . $images . '</table>'; }
@@ -132,7 +135,9 @@ final class Notifications {
 			if ( '' === $preview ) { continue; }
 			$full = PrivateFiles::file_url( $file );
 			$label = PrivateFiles::slots()[ $slot ];
-			$cells[] = '<td style="padding:6px;vertical-align:top;width:50%"><a href="' . esc_url( $full ?: $preview ) . '"><img src="' . esc_url( $preview ) . '" alt="' . esc_attr( $label ) . '" style="display:block;width:100%;max-width:260px;height:auto;border:1px solid #e7e0d8;border-radius:4px"></a><p style="margin:6px 0 0;color:#686059;font-size:13px">' . esc_html( $label ) . '</p></td>';
+			// Libellé affiché une seule fois : texte du lien, avec un alt vide pour ne pas le répéter
+			// quand le client email bloque les images et affiche le texte alternatif.
+			$cells[] = '<td style="padding:6px;vertical-align:top;width:50%"><a href="' . esc_url( $full ?: $preview ) . '" style="display:block;text-decoration:none;color:#686059"><img src="' . esc_url( $preview ) . '" alt="" style="display:block;width:100%;max-width:260px;height:auto;border:1px solid #e7e0d8;border-radius:4px"><span style="display:block;margin:6px 0 0;font-size:13px">' . esc_html( $label ) . '</span></a></td>';
 		}
 		if ( ! $cells ) { return ''; }
 		$rows = '';

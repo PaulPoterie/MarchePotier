@@ -219,7 +219,10 @@ final class Jury {
 		$user = get_userdata( $uid );
 		if ( ! $user ) { return false; }
 		$title = sanitize_text_field( wp_specialchars_decode( get_the_title( $edition ), ENT_QUOTES ) );
-		if ( '' === $title ) { $title = 'Poterie Navarraise'; }
+		// Repli et bandeau sur le nom du site : l'invitation ne doit citer aucune marque d'un autre organisateur.
+		$site = sanitize_text_field( wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES ) );
+		if ( '' === $title ) { $title = '' !== $site ? $site : 'Marché potier'; }
+		$kicker = '' !== $site ? $site . ' · INVITATION' : 'INVITATION';
 		$member = self::settings( $edition )['members'][ $uid ] ?? array();
 		$name = $member['name'] ?? $user->display_name;
 		$administrator = 'administrator' === ( $member['kind'] ?? 'voter' );
@@ -238,7 +241,7 @@ final class Jury {
 		}
 		$message = '<!doctype html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;background:#f6f3ef;color:#292524;font-family:Arial,sans-serif;font-size:16px;line-height:1.6">';
 		$message .= '<table role="presentation" style="width:100%;border-collapse:collapse"><tr><td style="padding:24px 12px"><table role="presentation" style="width:100%;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e7e0d8;border-collapse:collapse"><tr><td style="padding:28px">';
-		$message .= '<p style="margin:0;color:#76533c;font-size:13px;font-weight:bold">POTERIE NAVARRAISE · INVITATION</p><h1 style="margin:8px 0 24px;font-size:24px;line-height:1.3">' . esc_html( $title ) . '</h1>';
+		$message .= '<p style="margin:0;color:#76533c;font-size:13px;font-weight:bold">' . esc_html( $kicker ) . '</p><h1 style="margin:8px 0 24px;font-size:24px;line-height:1.3">' . esc_html( $title ) . '</h1>';
 		$message .= '<p>Bonjour ' . esc_html( $name ) . ',</p><p>Vous êtes invité en tant que <strong>' . esc_html( $role_label ) . '</strong> pour cette édition.</p>';
 		$message .= '<p>' . esc_html( $instructions ) . '</p><p style="padding:16px;background:#f6f3ef">Votre identifiant de connexion est votre adresse email :<br><strong style="overflow-wrap:anywhere">' . esc_html( $user->user_email ) . '</strong></p>';
 		$message .= '<p style="margin:28px 0"><a href="' . esc_url( $action_url ) . '" style="display:inline-block;background:#76533c;color:#ffffff;padding:12px 20px;border-radius:4px;text-decoration:none;font-weight:bold">' . esc_html( $action_label ) . '</a></p>';

@@ -100,6 +100,7 @@ try {
 	$invitation = $mails[0]; $new_user = get_userdata( $c );
 	marcpo_check( $invitation['to'] === $new_user->user_email && str_contains( $invitation['subject'], 'Jury 2098' ) && str_contains( $invitation['message'], 'Bonjour Camille,' ), 'Invitation adressée au votant avec son nom et son édition' );
 	marcpo_check( in_array( 'Content-Type: text/html; charset=UTF-8', $invitation['headers'], true ) && str_contains( $invitation['message'], '>Choisir mon mot de passe</a>' ), 'Invitation HTML avec bouton de choix du mot de passe' );
+	marcpo_check( ! str_contains( $invitation['message'], 'POTERIE NAVARRAISE' ) && str_contains( $invitation['message'], esc_html( (string) get_bloginfo( 'name' ) ) ), 'Bandeau d’invitation construit avec le nom du site, sans marque codée en dur' );
 	$visible = wp_strip_all_tags( $invitation['message'] );
 	marcpo_check( str_contains( $visible, 'Votre identifiant de connexion est votre adresse email' ) && str_contains( $visible, $new_user->user_email ) && ! str_contains( $visible, $new_user->user_login ), 'Email indiqué comme identifiant, identifiant technique absent du texte visible' );
 	preg_match( '/href="([^"]*action=rp[^"]*)"/', $invitation['message'], $reset_match );
@@ -199,6 +200,7 @@ try {
 	marcpo_check( $admin_notice && str_contains( $admin_notice['subject'], 'Nouvelle candidature — Céramiste test Lou' ), 'Objet organisateur : Nom Prénom du potier après « Nouvelle candidature »' );
 	marcpo_check( $candidate_notice && in_array( 'Content-Type: text/plain; charset=UTF-8', $candidate_notice['headers'], true ) && ! str_contains( $candidate_notice['message'], '<html' ), 'Confirmation candidat en texte simple' );
 	marcpo_check( $candidate_notice && str_contains( $candidate_notice['subject'], (string) get_bloginfo( 'name' ) ) && str_contains( $candidate_notice['subject'], 'Confirmation de candidature' ) && ! str_contains( $candidate_notice['subject'], 'Poterie Navarraise . Candidature' ), 'Objet de confirmation construit avec le nom du site, sans marque codée en dur' );
+	marcpo_check( $admin_notice && ! str_contains( $admin_notice['message'], 'POTERIE NAVARRAISE' ) && str_contains( $admin_notice['message'], esc_html( (string) get_bloginfo( 'name' ) ) ), 'Bandeau de notification construit avec le nom du site, sans marque codée en dur' );
 	Notifications::send( $app ); marcpo_check( count( $mails ) - $before_mails === 5, 'Notifications non répétées après un second appel' );
 	// Contrat de send() : un destinataire dont le verrou est tenu est marqué occupé et send() le signale,
 	// pour que queue() conserve l'événement de secours au lieu de l'effacer.
@@ -227,6 +229,7 @@ try {
 	}
 	$medium_url = wp_get_attachment_image_url( $mail_attachment, 'medium' );
 	marcpo_check( $image_admin && substr_count( $image_admin['message'], '<img' ) === 1 && $medium_url && str_contains( $image_admin['message'], esc_url( $medium_url ) ), 'Notification HTML : une miniature de photo en taille medium, aucun justificatif' );
+	marcpo_check( $image_admin && substr_count( $image_admin['message'], '>Photo de produit 1</span>' ) === 1 && ! str_contains( $image_admin['message'], 'alt="Photo de produit 1"' ), 'Libellé de photo affiché une seule fois, sans répétition en texte alternatif' );
 	marcpo_check( $image_candidate && ! str_contains( $image_candidate['message'], '<img' ), 'Confirmation candidat sans image' );
 	wp_delete_attachment( $mail_attachment, true ); wp_delete_post( $image_app, true );
 	$failure = static fn( $pre, $mail ) => $mail['to'] === get_userdata( $b )->user_email ? false : $pre;
