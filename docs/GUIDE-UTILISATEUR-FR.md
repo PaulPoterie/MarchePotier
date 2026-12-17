@@ -4,7 +4,7 @@ Poterie Navarraise — Organisation de marchés potiers — Guide utilisateur
 
 [Site officiel de présentation du plugin](https://gestion-marche-potier.poterie-navarraise.info/)
 
-Version 0.19.9 — le formulaire public reste utilisable après un transfert interrompu : l’état du dossier reste consultable, l’ajout de pièces reste possible et un verrou oublié est libéré après deux minutes ; 0.19.8 : édition (année) dans le titre de la visionneuse ; 0.19.7 : liens libres, verrous par dossier, export ZIP des sélectionnés, WordPress 7.2.
+Version 0.19.10 applique la revue du 17 décembre : débit de transferts par session + IP, secours email conservé si un destinataire était occupé, attente `draft:` de 3 secondes, Ctrl+clic dans la visionneuse ; 0.19.9 : formulaire utilisable après un transfert interrompu, emails sans dépendance à WP-Cron, navigation entre dossiers, export ZIP des sélectionnés et WordPress 7.2.
 
 Le plugin est approuvé et disponible sur [WordPress.org](https://wordpress.org/plugins/poterie-navarraise-market-manager/). Le préfixe technique est `marcpo_` : les anciennes données de test de la 0.19.0 ne sont pas migrées. Si vous utilisez encore cette ancienne version de test, recréez les éditions et affectations. Le nom officiel est « Poterie Navarraise Pottery Market Manager » ; le slug WordPress.org et le domaine de traduction sont `poterie-navarraise-market-manager`. Le préfixe interne `marcpo_` est conservé.
 

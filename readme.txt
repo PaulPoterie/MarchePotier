@@ -4,7 +4,7 @@ Tags: pottery, applications, jury, events, gallery
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.19.9
+Stable tag: 0.19.10
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -186,6 +186,11 @@ Leaflet uses the BSD-2-Clause license. Its copyright notice and license text are
 Leaflet is a local library, separate from the IGN and OpenStreetMap services above. Its license does not replace service terms or map data licensing.
 
 == Changelog ==
+
+= 0.19.10 =
+
+* Count transfer attempts per session as well as per address, so several applicants on the same network are not blocked together.
+* Keep the scheduled notification fallback when a recipient was busy, wait only three seconds on a busy draft, and preserve Ctrl/Command+click on the viewer file link.
 
 = 0.19.9 =
 
