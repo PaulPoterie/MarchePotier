@@ -94,7 +94,8 @@ final class PublicForm {
 				wp_send_json_success( $result );
 			}
 			if ( ! Editions::is_open( $edition ) ) { self::fail( new \WP_Error( 'closed', 'Les candidatures sont fermées pour cette édition.' ) ); return; }
-			$rate = 'marcpo_upload_rate_' . hash_hmac( 'sha256', Request::remote_address(), wp_salt() );
+			// Débit limité par session et adresse réseau hachées, fenêtre courte ; aucun IP brut conservé.
+			$rate = 'marcpo_upload_rate_' . hash_hmac( 'sha256', self::session() . '|' . Request::remote_address(), wp_salt() );
 			$attempts = (int) get_transient( $rate );
 			if ( $attempts >= 90 ) { self::fail( new \WP_Error( 'rate', 'Trop de transferts. Réessayez dans quinze minutes.' ) ); return; }
 			set_transient( $rate, $attempts + 1, 900 );
@@ -111,8 +112,8 @@ final class PublicForm {
 			if ( ! empty( $attached['old'] ) ) { MediaLibrary::discard_draft( $attached['old'] ); }
 			wp_send_json_success( $attached['state'] );
 		}
-		// Débit limité par adresse réseau hachée et fenêtre courte ; aucun IP brut conservé.
-		$rate = 'marcpo_rate_' . hash_hmac( 'sha256', Request::remote_address(), wp_salt() );
+		// Débit limité par session et adresse réseau hachées, fenêtre courte ; aucun IP brut conservé.
+		$rate = 'marcpo_rate_' . hash_hmac( 'sha256', self::session() . '|' . Request::remote_address(), wp_salt() );
 		$attempts = (int) get_transient( $rate );
 		if ( $attempts >= 15 ) { self::fail( new \WP_Error( 'rate', 'Trop de tentatives. Réessayez dans quinze minutes.' ) ); return; }
 		set_transient( $rate, $attempts + 1, 900 );

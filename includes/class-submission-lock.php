@@ -40,6 +40,8 @@ final class SubmissionLock {
 		$name = self::name( $scope );
 		$owner = bin2hex( random_bytes( 32 ) ) . ':' . time();
 		$wait = (float) apply_filters( 'marcpo_lock_wait_seconds', 10 );
+		// Un envoi de pièce dure des secondes : inutile d'immobiliser un worker dix secondes sur cette portée.
+		if ( str_starts_with( $scope, 'draft:' ) ) { $wait = min( $wait, max( 1.0, (float) apply_filters( 'marcpo_lock_draft_wait_seconds', 3 ) ) ); }
 		$stale = max( 60, (int) apply_filters( 'marcpo_lock_stale_seconds', 600 ) );
 		// Un envoi de pièce dure des secondes : un verrou de brouillon abandonné est repris plus vite.
 		if ( str_starts_with( $scope, 'draft:' ) ) { $stale = min( $stale, max( 30, (int) apply_filters( 'marcpo_lock_draft_stale_seconds', 120 ) ) ); }

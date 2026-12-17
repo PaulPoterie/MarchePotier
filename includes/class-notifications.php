@@ -7,8 +7,7 @@ final class Notifications {
 		add_action( 'marcpo_notify_application', array( self::class, 'send' ), 10, 1 );
 	}
 
-	/**
-	 * Envoie les emails dans la requête mais après la réponse quand le serveur le permet
+	/** Envoie les emails dans la requête mais après la réponse quand le serveur le permet
 	 * (fastcgi_finish_request) : aucun site ne dépend de WP-Cron pour les emails normaux.
 	 * Un événement planifié sert uniquement de secours si le processus meurt avant la fin.
 	 * Si WP-Cron est explicitement désactivé, l'envoi est immédiat et synchrone.
@@ -20,9 +19,11 @@ final class Notifications {
 		$fallback = $cron && function_exists( 'wp_schedule_single_event' ) ? wp_schedule_single_event( time() + MINUTE_IN_SECONDS, 'marcpo_notify_application', array( $app ) ) : false;
 		register_shutdown_function( static function () use ( $app, $fallback ): void {
 			if ( function_exists( 'fastcgi_finish_request' ) ) { fastcgi_finish_request(); }
-			try { self::send( $app ); }
+			$busy = false;
+			try { $busy = self::send( $app ) === false; }
 			catch ( \Throwable $error ) { update_post_meta( $app, '_marcpo_mail_error', 'failed' ); }
-			if ( false !== $fallback && ! is_wp_error( $fallback ) ) { wp_clear_scheduled_hook( 'marcpo_notify_application', array( $app ) ); }
+			// Un destinataire trouvé occupé garde le secours planifié : l'email partira à l'échéance.
+			if ( ! $busy && false !== $fallback && ! is_wp_error( $fallback ) ) { wp_clear_scheduled_hook( 'marcpo_notify_application', array( $app ) ); }
 		} );
 	}
 
@@ -51,7 +52,7 @@ final class Notifications {
 	 * Une tentative par destinataire, réservée avant wp_mail pour éviter les doubles envois.
 	 * Un échec n’est pas relancé automatiquement ; « accepted » ne confirme pas la livraison.
 	 */
-	public static function send( int $app ): void {
+	public static function send( int $app ): bool {
 		$data = Records::data( $app );
 		$title = sanitize_text_field( wp_specialchars_decode( get_the_title( $data['edition_id'] ), ENT_QUOTES ) );
 		// Le nom du site remplace toute marque codée en dur dans l’objet : le plugin est aussi utilisé par d’autres organisateurs.
@@ -69,10 +70,11 @@ final class Notifications {
 			$email = get_userdata( $uid )->user_email;
 			if ( ! isset( $seen[ strtolower( $email ) ] ) ) { $recipients[ 'jury_' . $uid ] = $email; $seen[ strtolower( $email ) ] = true; }
 		}
+		$busy = false;
 		foreach ( $recipients as $kind => $email ) {
 			if ( ! $email || ! is_email( $email ) ) { update_post_meta( $app, '_marcpo_mail_' . $kind, 'missing_recipient' ); continue; }
 			// Réservation sous verrou, puis envoi hors verrou pour ne pas bloquer les votes.
-			if ( ! SubmissionLock::acquire( 'mail:' . $app . ':' . $kind ) ) { update_post_meta( $app, '_marcpo_mail_error', 'busy' ); continue; }
+			if ( ! SubmissionLock::acquire( 'mail:' . $app . ':' . $kind ) ) { update_post_meta( $app, '_marcpo_mail_error', 'busy' ); $busy = true; continue; }
 			try { $claimed = add_post_meta( $app, '_marcpo_mail_attempt_' . $kind, gmdate( 'c' ), true ); }
 			finally { SubmissionLock::release(); }
 			if ( ! $claimed ) { continue; }
@@ -106,6 +108,7 @@ final class Notifications {
 			}
 			update_post_meta( $app, '_marcpo_mail_' . $kind, $sent ? 'accepted' : 'failed' );
 		}
+		return $busy;
 	}
 	/** Version HTML réservée aux organisateurs et votants ; seules les photos publiques y figurent. */
 	private static function html_body( string $title, int $app, string $summary, array $data, string $view_url ): string {

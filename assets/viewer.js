@@ -131,7 +131,10 @@
         }
     }
 
-    openLink.addEventListener('click', event => event.preventDefault());
+    openLink.addEventListener('click', event => {
+      // Ctrl/Cmd/maj/alt et clic-milieu conservent l'ouverture dans un nouvel onglet.
+      if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) event.preventDefault();
+    });
     links.forEach((link, position) => link.addEventListener('click', event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
         event.preventDefault();
