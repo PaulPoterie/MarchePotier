@@ -33,6 +33,8 @@ final class Notifications {
 		$title = sanitize_text_field( wp_specialchars_decode( get_the_title( $data['edition_id'] ), ENT_QUOTES ) );
 		// Le nom du site remplace toute marque codée en dur dans l’objet : le plugin est aussi utilisé par d’autres organisateurs.
 		$site = sanitize_text_field( wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES ) );
+		$identity = $data['identity'] ?? array();
+		$applicant = sanitize_text_field( wp_specialchars_decode( trim( (string) ( $identity['last_name'] ?? '' ) . ' ' . (string) ( $identity['first_name'] ?? '' ) ), ENT_QUOTES ) );
 		$organizer = Jury::contact_email( (int) $data['edition_id'] );
 		$summary = self::summary( $data );
 		$administrator = Jury::administrator( (int) $data['edition_id'] );
@@ -52,7 +54,8 @@ final class Notifications {
 			finally { SubmissionLock::release(); }
 			if ( ! $claimed ) { continue; }
 			$candidate = 'candidate' === $kind;
-			$subject = ( '' !== $site ? $site . ' — ' : '' ) . ( $candidate ? 'Confirmation de candidature — ' : 'Nouvelle candidature — ' ) . $title;
+			// L'organisateur voit le nom du potier dès l'objet ; la confirmation au candidat garde seulement l'édition.
+			$subject = ( '' !== $site ? $site . ' — ' : '' ) . ( $candidate ? 'Confirmation de candidature — ' : 'Nouvelle candidature — ' ) . ( $candidate || '' === $applicant ? '' : $applicant . ' — ' ) . $title;
 			$body = $candidate ? Editions::thank_you( (int) $data['edition_id'] ) . "\n\nVotre candidature est enregistrée. Cette confirmation ne vaut pas sélection.\n\n" : "Une nouvelle candidature a été enregistrée.\n\n";
 			$body .= 'Édition : ' . $title . "\nDossier n° " . $app . "\n\n" . $summary;
 			$view_url = '';

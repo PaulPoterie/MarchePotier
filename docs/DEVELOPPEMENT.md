@@ -89,7 +89,7 @@ La **cartographie** ajoute l’accord distinct `map_consent === true` (`GalleryM
 
 Le mode simple conserve les notes, mais masque et interdit leur modification. Retirer un membre actif conserve ses anciennes notes tout en les excluant des totaux.
 
-Les objets des emails de candidature ne codent aucune marque : ils commencent par le nom du site (`get_bloginfo( 'name' )`), puis le type de message et le titre de l’édition. L’écran de confirmation du formulaire public ajoute un rappel fixe sur les courriers indésirables, indépendant du texte de remerciement propre à l’édition, que l’organisateur peut modifier.
+Les objets des emails de candidature ne codent aucune marque : ils commencent par le nom du site (`get_bloginfo( 'name' )`), puis le type de message et le titre de l’édition. L’objet de l’organisateur ajoute le nom et prénom du potier après « Nouvelle candidature ». L’écran de confirmation du formulaire public ajoute un rappel fixe sur les courriers indésirables, indépendant du texte de remerciement propre à l’édition, que l’organisateur peut modifier.
 
 Les champs **Site web**, **Facebook** et **Instagram** utilisent le type de schéma `link` : aucune vérification de format à la saisie, le texte est conservé nettoyé (`sanitize_text_field`) pour que l’organisateur le complète. Un nom de compte Instagram valide est converti en URL de profil. Seul un schéma autre que http(s), ou une URL http(s) que `filter_var` refuse, renvoie une erreur. Ces valeurs ne sont rendues en lien cliquable que si `esc_url` reconnaît http(s) ; sinon elles restent du texte échappé.
 
