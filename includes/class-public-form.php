@@ -14,7 +14,7 @@ final class PublicForm {
 			if ( self::is_form_page() ) {
 				wp_enqueue_style( 'marcpo-form', plugins_url( '../assets/form.css', __FILE__ ), array(), '0.19.7' );
 				wp_enqueue_script( 'marcpo-draft', plugins_url( '../assets/draft.js', __FILE__ ), array(), '0.19.1.1', true );
-				wp_enqueue_script( 'marcpo-form', plugins_url( '../assets/form.js', __FILE__ ), array( 'marcpo-draft' ), '0.19.7', true );
+				wp_enqueue_script( 'marcpo-form', plugins_url( '../assets/form.js', __FILE__ ), array( 'marcpo-draft' ), '0.19.9', true );
 			}
 		} );
 	}
@@ -75,12 +75,19 @@ final class PublicForm {
 		$operation = isset( $_POST['marcpo_upload_operation'] ) ? Request::post( 'marcpo_upload_operation' ) : '';
 		if ( ! in_array( $operation, array( '', 'status', 'upload' ), true ) || ( '' !== $operation && ! self::async() ) ) { self::fail( new \WP_Error( 'operation', 'Opération invalide. Rechargez le formulaire.' ) ); return; }
 		if ( self::async() && in_array( $operation, array( 'status', 'upload' ), true ) ) {
-			if ( ! SubmissionLock::acquire( 'draft:' . $draft ) ) { self::fail( new \WP_Error( 'busy', 'Un enregistrement est en cours. Réessayez dans quelques instants.' ) ); return; }
+			// L'état du brouillon est une lecture sans effet de bord : il ne prend pas le verrou,
+			// sinon une pièce interrompue empêcherait d'afficher et de reprendre le dossier.
+			if ( 'status' === $operation ) {
+				$data = UploadDrafts::peek( $draft );
+				if ( (int) ( $data['expires'] ?? 0 ) <= time() ) { $data = array(); }
+				$result = UploadDrafts::state( $data );
+				if ( UploadDrafts::receipt( $draft ) ) { $result['submitted'] = true; }
+				if ( ! empty( $result['submitted'] ) ) { self::success( $edition ); }
+				wp_send_json_success( $result );
+			}
+			if ( ! SubmissionLock::acquire( 'draft:' . $draft ) ) { self::fail( new \WP_Error( 'busy', 'Un envoi de pièce est en cours pour ce dossier. Réessayez dans quelques instants.' ) ); return; }
 			try {
-				if ( 'status' === $operation ) {
-					$result = UploadDrafts::state( UploadDrafts::read( $draft ) );
-					if ( UploadDrafts::receipt( $draft ) ) { $result['submitted'] = true; }
-				} elseif ( ! Editions::is_open( $edition ) ) {
+				if ( ! Editions::is_open( $edition ) ) {
 					$result = new \WP_Error( 'closed', 'Les candidatures sont fermées pour cette édition.' );
 				} else {
 					$rate = 'marcpo_upload_rate_' . hash_hmac( 'sha256', Request::remote_address(), wp_salt() );
@@ -95,7 +102,6 @@ final class PublicForm {
 				}
 			} finally { SubmissionLock::release(); }
 			if ( is_wp_error( $result ) ) { self::fail( $result ); return; }
-			if ( ! empty( $result['submitted'] ) ) { self::success( $edition ); }
 			wp_send_json_success( $result );
 		}
 		// Débit limité par adresse réseau hachée et fenêtre courte ; aucun IP brut conservé.

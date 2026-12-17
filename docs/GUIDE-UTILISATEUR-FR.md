@@ -4,7 +4,7 @@ Poterie Navarraise — Organisation de marchés potiers — Guide utilisateur
 
 [Site officiel de présentation du plugin](https://gestion-marche-potier.poterie-navarraise.info/)
 
-Version 0.19.8 — la visionneuse affiche le nom du potier suivi de l’édition (année) ; 0.19.7 : liens site et réseaux non vérifiés à la saisie, verrous d’écriture par dossier, navigation entre dossiers, export ZIP des candidats sélectionnés et compatibilité WordPress 7.2.
+Version 0.19.9 — le formulaire public reste utilisable après un transfert interrompu : l’état du dossier reste consultable, l’ajout de pièces reste possible et un verrou oublié est libéré après deux minutes ; 0.19.8 : édition (année) dans le titre de la visionneuse ; 0.19.7 : liens libres, verrous par dossier, export ZIP des sélectionnés, WordPress 7.2.
 
 Le plugin est approuvé et disponible sur [WordPress.org](https://wordpress.org/plugins/poterie-navarraise-market-manager/). Le préfixe technique est `marcpo_` : les anciennes données de test de la 0.19.0 ne sont pas migrées. Si vous utilisez encore cette ancienne version de test, recréez les éditions et affectations. Le nom officiel est « Poterie Navarraise Pottery Market Manager » ; le slug WordPress.org et le domaine de traduction sont `poterie-navarraise-market-manager`. Le préfixe interne `marcpo_` est conservé.
 
@@ -97,7 +97,7 @@ Six pièces sont obligatoires : trois photos de créations, une photo du stand, 
 
 Photos : JPEG, PNG ou WebP. Justificatifs : PDF ou images dans ces mêmes formats. La limite maximale est **20 Mo par fichier**, abaissée automatiquement si l’hébergement impose moins. Une photo HEIC doit être convertie en JPEG.
 
-Les fichiers partent séparément dès leur sélection. Une progression, un état et une possibilité de réessayer accompagnent chaque pièce. **Recevoir les pièces ne valide pas la candidature** : le candidat doit encore cliquer sur **Envoyer ma candidature**.
+Les fichiers partent séparément dès leur sélection. Une progression, un état et une possibilité de réessayer accompagnent chaque pièce. Si un transfert est interrompu, l’état des pièces reste consultable et l’ajout de nouvelles pièces reste possible ; le bouton **Recharger les pièces déjà reçues** relance l’affichage, et un verrou oublié est libéré automatiquement après deux minutes. **Recevoir les pièces ne valide pas la candidature** : le candidat doit encore cliquer sur **Envoyer ma candidature**.
 
 Les textes et les choix sont sauvegardés dans le navigateur pendant au plus 24 heures. Les pièces reçues disposent également d’une conservation temporaire de 24 heures ; le délai du texte est raccourci si les pièces expirent plus tôt. Pour reprendre, utiliser le même navigateur et conserver ses cookies et données de site. Une erreur de validation ne supprime pas le brouillon. Après confirmation de l’enregistrement, les mêmes médias sont rattachés à la candidature et deviennent définitifs ; seules les données du brouillon sont effacées. Les copies pour les réseaux sociaux sont générées après validation. Le nettoyage ne supprime que les pièces provisoires expirées et non utilisées par une candidature, jamais les médias ordinaires non attachés. Aucun bouton « Effacer le brouillon » n’est encore proposé.
 

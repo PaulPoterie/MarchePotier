@@ -4,13 +4,13 @@ Manage pottery market applications, review supporting documents, collect jury ra
 
 [Official plugin website — in French](https://gestion-marche-potier.poterie-navarraise.info/)
 
-**Latest version: 0.19.8.** Install from [WordPress.org](https://wordpress.org/plugins/poterie-navarraise-market-manager/) or download the installable ZIP from [GitHub Releases](https://github.com/PaulPoterie/MarchePotier/releases/latest). The directory slug and translation text domain are `poterie-navarraise-market-manager`. The internal `marcpo_` prefix remains unchanged.
+**Latest version: 0.19.9.** Install from [WordPress.org](https://wordpress.org/plugins/poterie-navarraise-market-manager/) or download the installable ZIP from [GitHub Releases](https://github.com/PaulPoterie/MarchePotier/releases/latest). The directory slug and translation text domain are `poterie-navarraise-market-manager`. The internal `marcpo_` prefix remains unchanged.
 
 Stable GitHub releases with an attached distribution ZIP are published to WordPress.org through GitHub Actions and SVN. See the [release procedure (in French)](docs/PUBLICATION-WORDPRESS.md). Ordinary commits do not publish updates.
 
 This introduction and the [WordPress.org readme](readme.txt) are in English. The plugin interface, application form and outgoing messages are currently mostly in French. Its French presentation is **Poterie Navarraise — Organisation de marchés potiers**.
 
-Version 0.19.7 scopes the write lock per draft, applicant, application and edition so simultaneous applications no longer wait for each other, recovers abandoned locks and retries busy public submissions. It shows the edition name above the decision controls, uses the site name in email subjects and reminds applicants about spam. Website and social links are accepted without format validation but never linked when unrecognised. The viewer browses applications without closing, keeping the list filters. Selected applicants of one edition can be exported as a ZIP with the CSV, social copies and supporting documents, generated in batches with progress. Version 0.19.8 adds the edition name and year to the viewer title.
+Version 0.19.7 scopes the write lock per draft, applicant, application and edition so simultaneous applications no longer wait for each other, recovers abandoned locks and retries busy public submissions. It shows the edition name above the decision controls, uses the site name in email subjects and reminds applicants about spam. Website and social links are accepted without format validation but never linked when unrecognised. The viewer browses applications without closing, keeping the list filters. Selected applicants of one edition can be exported as a ZIP with the CSV, social copies and supporting documents, generated in batches with progress. Version 0.19.8 adds the edition name and year to the viewer title. Version 0.19.9 keeps the public form usable after an interrupted upload: the draft status is read without the write lock, file inputs stay available, and an abandoned draft lock is recovered after two minutes.
 
 ## What the plugin does
 

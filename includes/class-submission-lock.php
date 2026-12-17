@@ -41,6 +41,8 @@ final class SubmissionLock {
 		$owner = bin2hex( random_bytes( 32 ) ) . ':' . time();
 		$wait = (float) apply_filters( 'marcpo_lock_wait_seconds', 10 );
 		$stale = max( 60, (int) apply_filters( 'marcpo_lock_stale_seconds', 600 ) );
+		// Un envoi de pièce dure des secondes : un verrou de brouillon abandonné est repris plus vite.
+		if ( str_starts_with( $scope, 'draft:' ) ) { $stale = min( $stale, max( 30, (int) apply_filters( 'marcpo_lock_draft_stale_seconds', 120 ) ) ); }
 		$deadline = microtime( true ) + max( 0.0, $wait );
 		do {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Atomic insert-only mutex in a private, non-autoloaded option; never read or modify through an option cache.

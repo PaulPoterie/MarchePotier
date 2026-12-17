@@ -48,7 +48,7 @@ document.querySelectorAll('.marcpo-public form').forEach(form => {
   notice.className = 'marcpo-upload-summary';
   notice.textContent = 'Vérification des pièces déjà reçues…';
   const restore = document.createElement('button');
-  restore.type = 'button'; restore.textContent = 'Réessayer la connexion'; restore.hidden = true;
+  restore.type = 'button'; restore.textContent = 'Recharger les pièces déjà reçues'; restore.hidden = true;
   submit.before(notice, restore);
   const help = document.createElement('p');
   help.textContent = 'Les fichiers sont envoyés un par un dès leur sélection. Les pièces reçues sont conservées temporairement pendant 24 heures dans ce navigateur. Cliquez ensuite sur « Envoyer ma candidature » pour valider votre dossier. Gardez la page ouverte pendant les transferts.';
@@ -116,12 +116,13 @@ document.querySelectorAll('.marcpo-public form').forEach(form => {
   }
   function refresh() {
     submit.disabled = !ready || busy || submitting || states.some(state => state.phase === 'queued');
-    states.forEach(state => { state.input.disabled = !ready || submitting || state.phase === 'sending'; });
+    // L'ajout de pièces reste possible même si la vérification de l'état échoue ou est en cours.
+    states.forEach(state => { state.input.disabled = submitting || state.phase === 'sending'; });
     if (ready && !submitting) notice.textContent = states.filter(state => state.phase === 'done').length + ' / ' + states.length + ' pièces reçues. ' + (busy ? 'Transfert en cours…' : 'Validez ensuite votre candidature avec le bouton ci-dessous.');
   }
   async function pump() {
     refresh();
-    if (!ready || busy || submitting) return;
+    if (busy || submitting) return;
     const state = states.find(item => item.phase === 'queued');
     if (!state) return;
     busy = true; state.phase = 'sending'; state.progress.hidden = false; state.progress.value = 0;
@@ -134,6 +135,7 @@ document.querySelectorAll('.marcpo-public form').forEach(form => {
       });
       draft.syncExpiry(result.expires);
       revision = result.revision;
+      ready = true;
       state.phase = 'done'; state.input.required = false; state.input.setCustomValidity('');
       state.status.textContent = 'Reçu : ' + result.files[state.input.name];
       state.progress.value = 100;

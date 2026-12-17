@@ -76,6 +76,16 @@ try {
 	}
 	request_media( $url ); [$code,, $body] = request_media( $endpoint, $tokens + array( 'marcpo_upload_operation'=>'status' ) );
 	mc( count( json_decode( $body, true )['data']['files'] ) === 6, 'Rechargement : six pièces retrouvées' );
+	// Une pièce interrompue peut laisser le verrou du brouillon occupé : l'état doit rester consultable.
+	global $wpdb;
+	$lock_name = SubmissionLock::name( 'draft:' . $key );
+	$wpdb->delete( $wpdb->options, array( 'option_name' => $lock_name ) );
+	$wpdb->insert( $wpdb->options, array( 'option_name' => $lock_name, 'option_value' => str_repeat( 'b', 64 ) . ':' . time(), 'autoload' => 'no' ) );
+	try {
+		[$code,, $body] = request_media( $endpoint, $tokens + array( 'marcpo_upload_operation'=>'status' ) );
+		$json = json_decode( $body, true );
+		mc( 200 === $code && ! empty( $json['success'] ) && 6 === count( $json['data']['files'] ), 'État du dossier affiché malgré un verrou d’envoi occupé : le statut ne prend pas le verrou' );
+	} finally { $wpdb->delete( $wpdb->options, array( 'option_name' => $lock_name ) ); }
 	$old = $before['product1']; $oldpath = get_attached_file( $old );
 	[$code,, $body] = request_media( $endpoint, $tokens + array( 'marcpo_upload_operation'=>'upload', 'marcpo_slot'=>'product1', 'product1'=>new CURLFile( $temporary . '/photo.png', 'application/x-forged', '../../création <b>été</b>.png' ) ) );
 	$revision = json_decode( $body, true )['data']['revision']; $replacement = get_option( $key )['files']['product1']; $before['product1'] = $replacement['attachment_id'];

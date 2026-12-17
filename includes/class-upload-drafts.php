@@ -14,6 +14,11 @@ final class UploadDrafts {
 	public static function key( string $session, int $edition ): string {
 		return self::PREFIX . hash_hmac( 'sha256', $session . '|' . $edition, wp_salt( 'nonce' ) );
 	}
+	/** Lecture sans effet de bord : l'état peut être affiché sans prendre le verrou d'écriture. */
+	public static function peek( string $key ): array {
+		$data = get_option( $key, array() );
+		return is_array( $data ) ? $data : array();
+	}
 	/** Tous les appels de lecture/modification sont effectués sous SubmissionLock. */
 	public static function read( string $key ): array {
 		$data = get_option( $key, array() );
