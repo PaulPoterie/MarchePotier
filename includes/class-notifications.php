@@ -8,14 +8,22 @@ final class Notifications {
 	}
 
 	/**
-	 * Programme les emails après la réponse HTTP : un serveur mail lent ne peut plus retarder
-	 * ni interrompre l'écran de confirmation. Repli immédiat si WP-Cron est désactivé.
+	 * Envoie les emails dans la requête mais après la réponse quand le serveur le permet
+	 * (fastcgi_finish_request) : aucun site ne dépend de WP-Cron pour les emails normaux.
+	 * Un événement planifié sert uniquement de secours si le processus meurt avant la fin.
+	 * Si WP-Cron est explicitement désactivé, l'envoi est immédiat et synchrone.
 	 */
-	public static function schedule( int $app ): void {
-		if ( ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) || ! function_exists( 'wp_schedule_single_event' ) ) { self::send( $app ); return; }
-		$scheduled = wp_schedule_single_event( time(), 'marcpo_notify_application', array( $app ) );
-		if ( is_wp_error( $scheduled ) || false === $scheduled ) { self::send( $app ); return; }
-		if ( function_exists( 'spawn_cron' ) ) { spawn_cron(); }
+	public static function queue( int $app ): void {
+		// CLI (tests, outillage) : envoi immédiat, sans dépendre d'une fin de requête web.
+		if ( 'cli' === PHP_SAPI ) { self::send( $app ); return; }
+		$cron = ! defined( 'DISABLE_WP_CRON' ) || ! DISABLE_WP_CRON;
+		$fallback = $cron && function_exists( 'wp_schedule_single_event' ) ? wp_schedule_single_event( time() + MINUTE_IN_SECONDS, 'marcpo_notify_application', array( $app ) ) : false;
+		register_shutdown_function( static function () use ( $app, $fallback ): void {
+			if ( function_exists( 'fastcgi_finish_request' ) ) { fastcgi_finish_request(); }
+			try { self::send( $app ); }
+			catch ( \Throwable $error ) { update_post_meta( $app, '_marcpo_mail_error', 'failed' ); }
+			if ( false !== $fallback && ! is_wp_error( $fallback ) ) { wp_clear_scheduled_hook( 'marcpo_notify_application', array( $app ) ); }
+		} );
 	}
 
 	/** Résumé en texte brut des réponses validées ; les emails ne contiennent pas les pièces en annexe. */

@@ -182,6 +182,8 @@ final class PublicForm {
 			if ( $draft && ! update_post_meta( $app, '_marcpo_upload_key', $draft ) ) { throw new \RuntimeException( 'receipt' ); }
 			// Les réponses et références sont durables : ne plus les annuler si la finalisation échoue.
 			$ok = true;
+			// Emails préparés dès que le dossier est durable : envoyés après la réponse, jamais bloquants.
+			try { Notifications::queue( $app ); } catch ( \Throwable $error ) { update_post_meta( $app, '_marcpo_mail_error', 'failed' ); }
 			MediaLibrary::finalize( $app );
 			update_post_meta( $app, '_marcpo_media_migrated', 1 );
 			if ( $draft ) { UploadDrafts::finish( $draft ); }
@@ -192,10 +194,6 @@ final class PublicForm {
 			// En cas d'échec, les pièces du brouillon restent disponibles pour une nouvelle tentative.
 			if ( ! $ok ) { foreach ( array_reverse( $created ) as $id ) { wp_delete_post( $id, true ); } if ( ! $draft ) { PrivateFiles::remove( $files ); } }
 			SubmissionLock::release();
-			if ( $ok && ! empty( $created ) && isset( $app ) && is_int( $app ) ) {
-				// Emails programmés après la réponse : la confirmation ne dépend plus du serveur mail.
-				try { Notifications::schedule( $app ); } catch ( \Throwable $error ) { update_post_meta( $app, '_marcpo_mail_error', 'failed' ); }
-			}
 		}
 	}
 	/** Une identité différente avec le même email obtient sa propre fiche. */

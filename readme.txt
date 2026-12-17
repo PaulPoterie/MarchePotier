@@ -193,7 +193,7 @@ Leaflet is a local library, separate from the IGN and OpenStreetMap services abo
 * Store each uploaded file outside the draft lock and take the lock only for the short draft update, so a long transfer can no longer leave the draft blocked.
 * Retry a piece automatically after 15, 30, 45 and 60 seconds when a transfer is interrupted or the draft is busy.
 * Include the applicant's last and first name in the organizer notification subject, after "Nouvelle candidature".
-* Send candidate, organizer and jury notifications after the response through WP-Cron, so a slow mail server can no longer delay or interrupt the confirmation screen; the confirmation also falls back to the durable draft receipt if the temporary receipt is missing.
+* Send candidate, organizer and jury notifications after the HTTP response when the server supports it, with a WP-Cron event only as a crash fallback when WP-Cron is active and a send at the end of the request otherwise; a slow mail server can no longer delay or interrupt the confirmation, which also falls back to the durable draft receipt.
 * Clarify the draft retry button and the piece-transfer busy message.
 
 = 0.19.8 =
